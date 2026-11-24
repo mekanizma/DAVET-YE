@@ -187,15 +187,17 @@ async function storedSmtp(): Promise<StoredSmtp | null> {
   return row;
 }
 
-async function sendViaStoredSmtp(input: Payload): Promise<{ ok: true; via: "smtp" } | { ok: false; error: string }> {
-  const smtp = await storedSmtp();
-  if (!smtp) return { ok: false, error: "SMTP ayarı yok." };
-  const port = Number(smtp.port) === 465 ? 587 : Number(smtp.port) || 587;
+async function sendWithSmtpAccount(
+  smtp: StoredSmtp,
+  input: Payload,
+  port: number,
+): Promise<{ ok: true; via: "smtp" } | { ok: false; error: string }> {
+  const secure = port === 465;
   const transport = nodemailer.createTransport({
     host: smtp.host,
     port,
-    secure: false,
-    requireTLS: true,
+    secure,
+    requireTLS: !secure,
     auth: { user: smtp.user, pass: smtp.pass },
     connectionTimeout: 12_000,
     greetingTimeout: 12_000,
@@ -214,9 +216,25 @@ async function sendViaStoredSmtp(input: Payload): Promise<{ ok: true; via: "smtp
     return { ok: true, via: "smtp" };
   } catch (err) {
     const message = err instanceof Error ? err.message : "SMTP gönderimi başarısız.";
-    console.error("[mail-smtp]", message);
     return { ok: false, error: message };
   }
+}
+
+async function sendViaStoredSmtp(input: Payload): Promise<{ ok: true; via: "smtp" } | { ok: false; error: string }> {
+  const smtp = await storedSmtp();
+  if (!smtp) return { ok: false, error: "SMTP ayarı yok." };
+  const preferred = Number(smtp.port) || 465;
+  const first = await sendWithSmtpAccount(smtp, input, preferred);
+  if (first.ok) return first;
+  // Render often blocks 465; fall back to 587 STARTTLS on the same mailbox.
+  if (preferred === 465) {
+    const second = await sendWithSmtpAccount(smtp, input, 587);
+    if (second.ok) return second;
+    console.error("[mail-smtp]", first.error, "| 587:", second.error);
+    return second;
+  }
+  console.error("[mail-smtp]", first.error);
+  return first;
 }
 
 function transporter() {
@@ -395,11 +413,22 @@ export async function notifySupportRequest(input: {
     </div>
   `;
 
-  const result = env("SUPABASE_SERVER_SECRET")
-    ? await sendViaRelay({ to, subject, text, html, replyTo: input.email })
-    : stored
-      ? await sendViaStoredSmtp({ to, subject, text, html, replyTo: input.email })
-      : await sendMail({ to, subject, text, html, replyTo: input.email });
+  const payload = { to, subject, text, html, replyTo: input.email };
+  // Prefer the configured mailbox (davetanisi@… / srvc87). Relay is fallback for Render.
+  let result: { ok: true; via: MailVia } | { ok: false; error: string };
+  if (stored) {
+    result = await sendViaStoredSmtp(payload);
+    if (!result.ok && env("SUPABASE_SERVER_SECRET")) {
+      console.warn("[support-mail] stored SMTP failed, trying relay:", result.error);
+      result = await sendViaRelay(payload);
+    }
+  } else if (env("SUPABASE_SERVER_SECRET")) {
+    result = await sendViaRelay(payload);
+  } else if (smtpConfigured()) {
+    result = await sendViaSmtp(payload);
+  } else {
+    result = await sendMail(payload);
+  }
   if (!result.ok) {
     console.error("[support-mail] failed:", result.error);
     return result;
