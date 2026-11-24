@@ -67,12 +67,18 @@ if ($subject === '' || ($text === '' && $html === '')) {
   exit;
 }
 
-$fromEmail = (string)$cfg['smtp_from'];
-$fromName = (string)$cfg['smtp_from_name'];
-$host = (string)$cfg['smtp_host'];
-$port = (int)($cfg['smtp_port'] ?? 465);
-$user = (string)$cfg['smtp_user'];
-$pass = (string)$cfg['smtp_pass'];
+$smtpOverride = is_array($data['smtp'] ?? null) ? $data['smtp'] : [];
+$fromEmail = trim((string)($smtpOverride['from'] ?? $cfg['smtp_from']));
+$fromName = trim((string)($smtpOverride['from_name'] ?? $cfg['smtp_from_name']));
+$host = trim((string)($smtpOverride['host'] ?? $cfg['smtp_host']));
+$port = (int)($smtpOverride['port'] ?? ($cfg['smtp_port'] ?? 465));
+$user = trim((string)($smtpOverride['user'] ?? $cfg['smtp_user']));
+$pass = (string)($smtpOverride['pass'] ?? $cfg['smtp_pass']);
+if ($fromEmail === '' || $host === '' || $user === '' || $pass === '') {
+  http_response_code(500);
+  echo json_encode(['ok' => false, 'error' => 'smtp incomplete']);
+  exit;
+}
 
 function smtp_read($fp): string {
   $data = '';

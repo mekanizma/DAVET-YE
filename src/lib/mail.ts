@@ -59,10 +59,54 @@ type Payload = {
   replyTo?: string;
 };
 
+type StoredSmtp = {
+  host: string;
+  port: number;
+  user: string;
+  pass: string;
+  from: string;
+  from_name: string;
+  notify: string;
+};
+
 const RELAY_URL = "https://mekanizma.com/davetiye-mail/davetanisi-mail-relay.php";
 
+/** Supabase edge function reads dv_private.mail_settings (davetanisi@ mailbox). */
+async function sendViaSupabaseFunction(
+  requestId: string,
+): Promise<{ ok: true; via: "supabase" } | { ok: false; error: string }> {
+  const url = env("NEXT_PUBLIC_SUPABASE_URL");
+  const secret = env("SUPABASE_SERVER_SECRET");
+  if (!url || !secret) return { ok: false, error: "Supabase mail ayarı yok." };
+  try {
+    const res = await fetch(`${url}/functions/v1/send-support-mail`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ secret, id: requestId }),
+      signal: AbortSignal.timeout(30_000),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      ok?: boolean;
+      error?: string;
+      via?: string;
+      duplicate?: boolean;
+    };
+    if (!res.ok || data.ok === false) {
+      return { ok: false, error: data.error || `Supabase mail HTTP ${res.status}` };
+    }
+    return { ok: true, via: "supabase" };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Supabase mail gönderimi başarısız.";
+    console.error("[mail-supabase]", message);
+    return { ok: false, error: message };
+  }
+}
+
 /** Render cannot open SMTP. The hosting account can, over HTTPS. */
-async function sendViaRelay(input: Payload): Promise<{ ok: true; via: "relay" } | { ok: false; error: string }> {
+async function sendViaRelay(
+  input: Payload,
+  smtp?: StoredSmtp | null,
+): Promise<{ ok: true; via: "relay" } | { ok: false; error: string }> {
   const secret = env("SUPABASE_SERVER_SECRET");
   if (!secret) return { ok: false, error: "Mail relay ayarı yok." };
   try {
@@ -76,6 +120,17 @@ async function sendViaRelay(input: Payload): Promise<{ ok: true; via: "relay" } 
         text: input.text,
         html: input.html,
         replyTo: input.replyTo,
+        // Prefer the live mailbox; old host config may still say waai-system@.
+        smtp: smtp
+          ? {
+              host: smtp.host,
+              port: smtp.port,
+              user: smtp.user,
+              pass: smtp.pass,
+              from: smtp.from,
+              from_name: smtp.from_name,
+            }
+          : undefined,
       }),
       signal: AbortSignal.timeout(20_000),
     });
@@ -162,16 +217,6 @@ async function sendViaBrevo(input: Payload): Promise<{ ok: true; via: "brevo" } 
     return { ok: false, error: message };
   }
 }
-
-type StoredSmtp = {
-  host: string;
-  port: number;
-  user: string;
-  pass: string;
-  from: string;
-  from_name: string;
-  notify: string;
-};
 
 /** SMTP lives in Supabase, not in Render env. Port 465 is closed; 587 answers. */
 async function storedSmtp(): Promise<StoredSmtp | null> {
@@ -334,14 +379,24 @@ export async function probeMail(): Promise<{
     brevo: brevoConfigured(),
     smtp: smtpConfigured(),
   };
-  if (env("SUPABASE_SERVER_SECRET")) {
-    const viaRelay = await sendViaRelay({
-      to: supportNotifyEmails(),
-      subject: "[Davetanisi] Mail test",
-      text: "Bu bir test mesajıdır. Destek bildirimi çalışıyor.",
-    });
-    if (viaRelay.ok) return { ok: true, via: viaRelay.via, configured };
-    return { ok: false, error: viaRelay.error, configured };
+  if (env("NEXT_PUBLIC_SUPABASE_URL") && env("SUPABASE_SERVER_SECRET")) {
+    try {
+      const res = await fetch(`${env("NEXT_PUBLIC_SUPABASE_URL")}/functions/v1/send-support-mail`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ secret: env("SUPABASE_SERVER_SECRET"), test: true }),
+        signal: AbortSignal.timeout(30_000),
+      });
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (res.ok && data.ok !== false) return { ok: true, via: "supabase", configured };
+      return { ok: false, error: data.error || `Supabase mail HTTP ${res.status}`, configured };
+    } catch (err) {
+      return {
+        ok: false,
+        error: err instanceof Error ? err.message : "Supabase mail testi başarısız.",
+        configured,
+      };
+    }
   }
   if (!configured.resend && !configured.brevo && !configured.smtp) {
     return { ok: false, error: "Supabase mail veya RESEND_API_KEY / SMTP yok.", configured };
@@ -414,20 +469,26 @@ export async function notifySupportRequest(input: {
   `;
 
   const payload = { to, subject, text, html, replyTo: input.email };
-  // Prefer the configured mailbox (davetanisi@… / srvc87). Relay is fallback for Render.
-  let result: { ok: true; via: MailVia } | { ok: false; error: string };
-  if (stored) {
+  // 1) Supabase function uses dv_private.mail_settings (davetanisi@).
+  // 2) Direct SMTP if the runtime can open the mail host.
+  // 3) HTTPS relay last — only with explicit smtp override so waai-system@ is never used.
+  let result: { ok: true; via: MailVia } | { ok: false; error: string } = {
+    ok: false,
+    error: "Mail kanalı yok.",
+  };
+  if (env("NEXT_PUBLIC_SUPABASE_URL") && env("SUPABASE_SERVER_SECRET")) {
+    result = await sendViaSupabaseFunction(input.id);
+  }
+  if (!result.ok && stored) {
+    console.warn("[support-mail] supabase failed, trying SMTP:", result.error);
     result = await sendViaStoredSmtp(payload);
-    if (!result.ok && env("SUPABASE_SERVER_SECRET")) {
-      console.warn("[support-mail] stored SMTP failed, trying relay:", result.error);
-      result = await sendViaRelay(payload);
-    }
-  } else if (env("SUPABASE_SERVER_SECRET")) {
-    result = await sendViaRelay(payload);
-  } else if (smtpConfigured()) {
+  }
+  if (!result.ok && smtpConfigured()) {
     result = await sendViaSmtp(payload);
-  } else {
-    result = await sendMail(payload);
+  }
+  if (!result.ok && env("SUPABASE_SERVER_SECRET") && stored) {
+    console.warn("[support-mail] SMTP failed, trying relay with mailbox override:", result.error);
+    result = await sendViaRelay(payload, stored);
   }
   if (!result.ok) {
     console.error("[support-mail] failed:", result.error);
