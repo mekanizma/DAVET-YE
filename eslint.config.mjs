@@ -19,6 +19,7 @@ const eslintConfig = [
       "build/**",
       "next-env.d.ts",
       "supabase/functions/**",
+      "src/data/studio-designs/_card-studio.js",
     ],
   },
 ];
