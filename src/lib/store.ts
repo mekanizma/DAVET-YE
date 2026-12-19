@@ -777,6 +777,47 @@ export async function confirmShopierPayment(match: {
   return saved;
 }
 
+/**
+ * Classic Shopier callback said "success". Its signature covers only random_nr + order id, so the
+ * status field could be replayed from a failed attempt. Approve only when Shopier's own order list
+ * shows a paid line for this code and amount; otherwise park the order for the admin to check.
+ */
+export async function settleClassicShopierCallback(
+  code: string,
+  paymentId: string,
+): Promise<{ order: OrderRecord; verified: boolean } | null> {
+  const loaded = await loadOrderByCode(code);
+  if (!loaded) return null;
+  const order = loaded.order;
+  if (order.status === "onaylandi") return { order, verified: true };
+  if (order.total <= 0) return null;
+
+  if (shopierPatConfigured()) {
+    try {
+      const hit = await findPaidShopierOrder({ productId: "", code: order.code, since: order.createdAt, total: order.total });
+      if (hit) {
+        const saved = await confirmShopierPayment({ code: order.code, shopierOrderId: hit.id, amount: hit.amount });
+        if (saved) return { order: saved, verified: true };
+      }
+    } catch (error) {
+      console.error(error);
+    }
+  }
+
+  if (order.status !== "bekliyor" && order.status !== "reddedildi" && order.status !== "bildirildi") return { order, verified: false };
+  const now = new Date().toISOString();
+  const ref = clean(paymentId, 60) || "yok";
+  order.status = "bildirildi";
+  order.senderName = order.senderName || "Shopier kart ödemesi";
+  order.reportedAt = now;
+  order.updatedAt = now;
+  order.decidedAt = null;
+  order.adminNote = `Shopier kart ödemesi bildirildi (ödeme no: ${ref}). Otomatik doğrulanamadı; Shopier panelinden kontrol edip onaylayın.`;
+  order.snapshot = { ...order.snapshot, __shopierClassic: ref };
+  const saved = await upsertOrder(order, loaded.userId);
+  return { order: saved, verified: false };
+}
+
 let shopierSyncAt = 0;
 
 /** Start a payment check, but do not let a slow Shopier response hold the admin page. */
@@ -791,9 +832,10 @@ export async function syncPendingShopierPayments() {
   const db = adminDb();
   if (!db) return;
   try {
-    const { data, error } = await db.from("dv_orders").select("*").in("status", ["bekliyor", "reddedildi"]).order("created_at", { ascending: false }).limit(40);
+    const { data, error } = await db.from("dv_orders").select("*").in("status", ["bekliyor", "reddedildi", "bildirildi"]).order("created_at", { ascending: false }).limit(40);
     if (error || !data?.length) return;
-    const pending = (data as DbOrder[]).map(toOrder).filter((order) => order.total > 0 && order.snapshot.__shopier);
+    // Classic-callback orders carry __shopierClassic instead of a product id; they match by code and amount.
+    const pending = (data as DbOrder[]).map(toOrder).filter((order) => order.total > 0 && (order.snapshot.__shopier || order.snapshot.__shopierClassic));
     if (!pending.length) return;
     const oldest = pending.reduce((min, order) => (order.createdAt < min ? order.createdAt : min), pending[0].createdAt);
     const remote = await listShopierOrdersSince(oldest);
@@ -810,10 +852,11 @@ export async function syncPendingShopierPayments() {
 }
 
 export async function syncShopierPayment(order: OrderRecord): Promise<OrderRecord> {
-  if (order.status === "onaylandi" || order.total <= 0 || !order.snapshot.__shopier) return order;
+  if (order.status === "onaylandi" || order.total <= 0) return order;
+  if (!order.snapshot.__shopier && !order.snapshot.__shopierClassic) return order;
   try {
     const hit = await findPaidShopierOrder({
-      productId: order.snapshot.__shopier,
+      productId: order.snapshot.__shopier || "",
       code: order.code,
       since: order.createdAt,
       total: order.total,

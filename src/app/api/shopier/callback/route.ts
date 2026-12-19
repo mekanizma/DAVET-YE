@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { isStudioDownloadOrder } from "@/lib/catalog";
-import { confirmShopierPayment, findOrderByCode } from "@/lib/store";
+import { findOrderByCode, settleClassicShopierCallback } from "@/lib/store";
 import { shopierMessageHtml } from "@/lib/shopier";
 import { verifyClassicShopierCallback } from "@/lib/shopierClassic";
 
@@ -38,7 +38,8 @@ async function handle(post: Record<string, string>) {
   const status = String(post.status || "").trim().toLowerCase();
   const paymentId = String(post.payment_id || post.paymentId || "").trim();
   if (!code) return html(shopierMessageHtml("Sipariş kodu eksik."), 400);
-  if (status && status !== "success") {
+  // The signature does not cover status, so a missing status is never treated as paid.
+  if (status !== "success") {
     return html(shopierMessageHtml("Ödeme tamamlanmadı. Panele dönüp yeniden deneyebilirsiniz."));
   }
   const order = await findOrderByCode(code);
@@ -46,13 +47,10 @@ async function handle(post: Record<string, string>) {
   if (order.status === "onaylandi") {
     return NextResponse.redirect(paidReturnUrl(order), 303);
   }
-  const saved = await confirmShopierPayment({
-    code: order.code,
-    shopierOrderId: paymentId || `classic-${code}`,
-    amount: order.total,
-  });
-  if (!saved) return html(shopierMessageHtml("Ödeme alındı ama sipariş güncellenemedi. Destek ile iletişime geçin."), 500);
-  return NextResponse.redirect(paidReturnUrl(saved), 303);
+  // Status and amount are not signed: approve only after Shopier's API confirms the payment.
+  const settled = await settleClassicShopierCallback(order.code, paymentId);
+  if (!settled) return html(shopierMessageHtml("Ödeme alındı ama sipariş güncellenemedi. Destek ile iletişime geçin."), 500);
+  return NextResponse.redirect(paidReturnUrl(settled.order), 303);
 }
 
 export async function POST(req: Request) {
