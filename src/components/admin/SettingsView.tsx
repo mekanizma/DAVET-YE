@@ -6,6 +6,8 @@ import { IbanCard } from "@/components/checkout/IbanCard";
 import { formatIban, isValidIban } from "@/lib/format";
 import type { PaymentSettings } from "@/lib/catalog";
 
+type Method = "shopier" | "iban" | "both";
+
 const EMPTY: PaymentSettings = {
   bankName: "",
   accountHolder: "",
@@ -24,6 +26,7 @@ export default function SettingsView() {
   const [busy, setBusy] = useState(false);
   const [ready, setReady] = useState(false);
   const [cardOk, setCardOk] = useState(false);
+  const [where, setWhere] = useState<"method" | "account">("account");
 
   useEffect(() => {
     adminSend<{
@@ -50,19 +53,23 @@ export default function SettingsView() {
     setInfo("");
   }
 
-  async function save() {
+  async function save(next: PaymentSettings = form, from: "method" | "account" = "account") {
+    setWhere(from);
     setBusy(true);
     setError("");
+    setInfo("");
     try {
-      await adminSend("/api/yonetim/ayarlar", { method: "PUT", body: JSON.stringify(form) });
-      const nextReady = isValidIban(form.iban) && form.accountHolder.trim().length >= 3;
-      setReady(nextReady);
-      setCardOk(form.shopierEnabled);
+      const d = await adminSend<{ cardPayments: boolean; paymentReady: boolean }>("/api/yonetim/ayarlar", {
+        method: "PUT",
+        body: JSON.stringify(next),
+      });
+      setReady(d.paymentReady);
+      setCardOk(d.cardPayments);
       const parts: string[] = [];
-      if (form.shopierEnabled) parts.push("Shopier açık");
+      if (next.shopierEnabled) parts.push(d.cardPayments ? "Shopier açık" : "Shopier seçildi ama anahtar eksik");
       else parts.push("Shopier kapalı");
-      if (form.ibanEnabled && nextReady) parts.push("IBAN açık");
-      else if (form.ibanEnabled) parts.push("IBAN seçildi ama hesap eksik");
+      if (next.ibanEnabled && d.paymentReady) parts.push("IBAN açık");
+      else if (next.ibanEnabled) parts.push("IBAN seçildi ama hesap eksik");
       else parts.push("IBAN kapalı");
       setInfo(`Kaydedildi. ${parts.join(" · ")}.`);
       setForm((f) => ({ ...f, iban: f.iban.replace(/\s+/g, "").toUpperCase() }));
@@ -73,8 +80,25 @@ export default function SettingsView() {
     }
   }
 
+  function choose(method: Method) {
+    const next = { ...form, shopierEnabled: method !== "iban", ibanEnabled: method !== "shopier" };
+    setForm(next);
+    void save(next, "method");
+  }
+
   const ibanOk = isValidIban(form.iban);
-  const bothOff = !form.shopierEnabled && !form.ibanEnabled;
+  const method: Method | null = form.shopierEnabled && form.ibanEnabled
+    ? "both"
+    : form.shopierEnabled
+      ? "shopier"
+      : form.ibanEnabled
+        ? "iban"
+        : null;
+  const methods: { id: Method; title: string; hint: string }[] = [
+    { id: "shopier", title: "Sadece Shopier", hint: "Müşteri yalnızca kart / Shopier ile öder" },
+    { id: "iban", title: "Sadece IBAN / Havale", hint: "Müşteri yalnızca havale veya EFT ile öder" },
+    { id: "both", title: "İkisi de", hint: "Shopier öne çıkar, havale ikinci seçenek olur" },
+  ];
 
   return (
     <>
@@ -87,35 +111,31 @@ export default function SettingsView() {
 
       <section className="adm-card">
         <h2>Ödeme yöntemleri</h2>
-        <div className="adm-toggles">
-          <label className="adm-toggle">
-            <input
-              type="checkbox"
-              checked={form.shopierEnabled}
-              onChange={(e) => set("shopierEnabled", e.target.checked)}
-            />
-            <span>
-              <strong>Shopier</strong>
-              <small>Kart / Shopier ödeme sayfası</small>
-            </span>
-          </label>
-          <label className="adm-toggle">
-            <input
-              type="checkbox"
-              checked={form.ibanEnabled}
-              onChange={(e) => set("ibanEnabled", e.target.checked)}
-            />
-            <span>
-              <strong>IBAN / Havale</strong>
-              <small>Havale veya EFT ile ödeme</small>
-            </span>
-          </label>
+        <div className="adm-toggles" role="radiogroup" aria-label="Ödeme yöntemi">
+          {methods.map((m) => (
+            <label key={m.id} className={`adm-toggle${method === m.id ? " is-on" : ""}`}>
+              <input
+                type="radio"
+                name="pay-method"
+                checked={method === m.id}
+                disabled={busy}
+                onChange={() => choose(m.id)}
+              />
+              <span>
+                <strong>{m.title}</strong>
+                <small>{m.hint}</small>
+              </span>
+            </label>
+          ))}
         </div>
-        {bothOff && (
+        {!method && (
           <p className="alert alert--warn" role="status">
-            İkisi de kapalıyken müşteri ödeme seçeneği göremez.
+            Şu an hiçbir yöntem açık değil; müşteri ödeme seçeneği göremez.
           </p>
         )}
+        {where === "method" && busy && <p className="muted" role="status">Kaydediliyor…</p>}
+        {where === "method" && error && <p className="alert alert--error" role="alert">{error}</p>}
+        {where === "method" && info && <p className="alert alert--success" role="status">{info}</p>}
         {form.shopierEnabled && !cardOk && (
           <p className="muted">Shopier anahtarı (SHOPIER_PAT) tanımlı değilse kart ödemesi müşteriye açılmaz.</p>
         )}
@@ -156,10 +176,10 @@ export default function SettingsView() {
             <input type="tel" inputMode="tel" value={form.supportPhone} onChange={(e) => set("supportPhone", e.target.value)} />
           </label>
         </div>
-        {error && <p className="alert alert--error" role="alert">{error}</p>}
-        {info && <p className="alert alert--success" role="status">{info}</p>}
+        {where === "account" && error && <p className="alert alert--error" role="alert">{error}</p>}
+        {where === "account" && info && <p className="alert alert--success" role="status">{info}</p>}
         <div className="adm-actions">
-          <button type="button" className="btn btn--dark" disabled={busy} onClick={save}>{busy ? "Kaydediliyor…" : "Kaydet"}</button>
+          <button type="button" className="btn btn--dark" disabled={busy} onClick={() => save()}>{busy ? "Kaydediliyor…" : "Kaydet"}</button>
           {!ready && form.ibanEnabled && <span className="muted">Havale için hesap eksik</span>}
         </div>
       </section>

@@ -968,9 +968,10 @@ export async function savePricing(input: { addons: AddonEdit[]; studioPrice: num
   refresh();
 }
 
+/** Only reached through /api/yonetim, which middleware limits to admins. */
 export async function saveSettings(input: PaymentSettings) {
-  const db = await createSupabaseServer();
-  const { error } = await db.from("dv_payment_settings").update({
+  const db = createSupabaseService();
+  const { data, error } = await db.from("dv_payment_settings").update({
     bank_name: clean(input.bankName, 80),
     account_holder: clean(input.accountHolder, 80),
     iban: clean(input.iban, 34).replace(/\s+/g, "").toUpperCase(),
@@ -980,8 +981,9 @@ export async function saveSettings(input: PaymentSettings) {
     shopier_enabled: input.shopierEnabled !== false,
     iban_enabled: input.ibanEnabled === true,
     updated_at: new Date().toISOString(),
-  }).eq("id", 1);
+  }).eq("id", 1).select("id");
   check(error);
+  if (!data?.length) throw new Error("Ödeme ayarları kaydedilemedi.");
   refresh();
 }
 
