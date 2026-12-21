@@ -8,9 +8,11 @@ export const dynamic = "force-dynamic";
 async function isAdmin(): Promise<boolean> {
   try {
     const supabase = await createSupabaseServer();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return false;
-    const { data } = await supabase.from("dv_profiles").select("role").eq("id", user.id).maybeSingle();
+    // getClaims verifies the session JWT locally, so this second check costs one small query.
+    const { data: auth } = await supabase.auth.getClaims();
+    const sub = auth?.claims?.sub;
+    if (typeof sub !== "string" || !sub) return false;
+    const { data } = await supabase.from("dv_profiles").select("role").eq("id", sub).maybeSingle();
     return data?.role === "admin";
   } catch {
     return false;

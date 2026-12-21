@@ -59,6 +59,34 @@ function redirectEtsyEnglish(req: NextRequest) {
   return NextResponse.redirect(url, 307);
 }
 
+type AuthClient = { auth: { getClaims: () => Promise<{ data: { claims: { sub?: unknown } } | null }> } };
+
+/** Signed-in user id from a verified session JWT, or null. */
+async function claimedUser(supabase: AuthClient): Promise<{ id: string } | null> {
+  try {
+    const { data } = await supabase.auth.getClaims();
+    const sub = data?.claims?.sub;
+    return typeof sub === "string" && sub ? { id: sub } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Admin role per user, kept for a minute so each admin request does not re-read dv_profiles. */
+const ROLE_TTL_MS = 60_000;
+const roleCache = new Map<string, { admin: boolean; at: number }>();
+
+async function isAdminRole(userId: string, load: () => Promise<boolean | null>): Promise<boolean> {
+  const now = Date.now();
+  const hit = roleCache.get(userId);
+  if (hit && now - hit.at < ROLE_TTL_MS) return hit.admin;
+  const admin = await load();
+  if (admin === null) return false; // read failed: deny, and do not remember it
+  if (roleCache.size > 500) roleCache.clear();
+  roleCache.set(userId, { admin, at: now });
+  return admin;
+}
+
 export async function middleware(req: NextRequest) {
   const etsyEnglish = redirectEtsyEnglish(req);
   if (etsyEnglish) return etsyEnglish;
@@ -108,11 +136,16 @@ export async function middleware(req: NextRequest) {
     },
   });
 
-  const { data: { user } } = await supabase.auth.getUser();
+  const adminArea = adminPage || adminApi;
+  // Admin requests verify the session JWT locally (getClaims + cached signing keys) instead of a
+  // round trip to Supabase Auth on every page and API call. Customer pages keep getUser.
+  const user = adminArea ? await claimedUser(supabase) : (await supabase.auth.getUser()).data.user;
   let admin = false;
-  if (user && (adminPage || adminApi)) {
-    const { data } = await supabase.from("dv_profiles").select("role").eq("id", user.id).maybeSingle();
-    admin = data?.role === "admin";
+  if (user && adminArea) {
+    admin = await isAdminRole(user.id, async () => {
+      const { data, error } = await supabase.from("dv_profiles").select("role").eq("id", user.id).maybeSingle();
+      return error ? null : data?.role === "admin";
+    });
   }
 
   if (adminPage || adminApi) {
