@@ -27,8 +27,9 @@ export default function OrdersView() {
   const params = useSearchParams();
   const initial = params.get("durum") || "";
   const [durum, setDurum] = useState(ORDER_STATUSES.includes(initial as never) || initial === "" ? initial : "");
-  const [q, setQ] = useState("");
-  const [url, setUrl] = useState(() => ordersUrl(ORDER_STATUSES.includes(initial as never) || initial === "" ? initial : "", ""));
+  const initialQ = (params.get("q") || "").slice(0, 160);
+  const [q, setQ] = useState(initialQ);
+  const [url, setUrl] = useState(() => ordersUrl(ORDER_STATUSES.includes(initial as never) || initial === "" ? initial : "", initialQ));
   const query = useAdminQuery<{ orders: OrderRecord[] }>(url);
   const orders = query.data?.orders ?? null;
 

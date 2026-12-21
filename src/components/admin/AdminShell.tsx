@@ -9,6 +9,7 @@ const LINKS: { href: string; label: string; icon: IconName; exact?: boolean }[] 
   { href: "/yonetim", label: "Özet", icon: "home", exact: true },
   { href: "/yonetim/siparisler", label: "Siparişler", icon: "wallet" },
   { href: "/yonetim/destek", label: "Destek", icon: "chat" },
+  { href: "/yonetim/kullanicilar", label: "Kullanıcılar", icon: "user" },
   { href: "/yonetim/etsy", label: "Etsy", icon: "globe" },
   { href: "/yonetim/sablonlar", label: "Şablonlar", icon: "sparkle" },
   { href: "/yonetim/fiyatlar", label: "Fiyatlar", icon: "tag" },
@@ -20,6 +21,7 @@ const PREFETCH = [
   "/yonetim",
   "/yonetim/siparisler",
   "/yonetim/destek",
+  "/yonetim/kullanicilar",
   "/yonetim/etsy",
   "/yonetim/sablonlar",
   "/yonetim/fiyatlar",
@@ -190,6 +192,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
                   : l.href === "/yonetim/gazeteler" ? "/api/yonetim/gazeteler"
                   : l.href === "/yonetim/odeme" ? "/api/yonetim/ayarlar"
                   : l.href === "/yonetim/destek" ? "/api/yonetim/destek"
+                  : l.href === "/yonetim/kullanicilar" ? "/api/yonetim/kullanicilar"
                   : l.href === "/yonetim/etsy" ? "/api/yonetim/etsy"
                   : "";
                 if (api) void adminSend(api).catch(() => undefined);

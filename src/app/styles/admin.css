@@ -848,3 +848,22 @@
 @media (min-width: 960px) {
   .traffic__stats { grid-template-columns: repeat(3, 1fr); }
 }
+
+/* Kullanicilar */
+@media (min-width: 900px) {
+  .adm-stats--4 { grid-template-columns: repeat(4, 1fr); }
+}
+.usr__name { overflow-wrap: anywhere; }
+.usr__pills { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.usr small a { color: inherit; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.usr__meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+  margin: 12px 0 0;
+}
+@media (min-width: 720px) {
+  .usr__meta { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.usr__meta dt { font-size: 0.74rem; color: var(--ink-muted); }
+.usr__meta dd { margin: 2px 0 0; font-size: 0.88rem; }
