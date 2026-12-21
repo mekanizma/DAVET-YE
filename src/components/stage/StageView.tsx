@@ -1404,6 +1404,7 @@ export default function StageView({
           style={{ ["--stg-ratio" as string]: String(canvasW / canvasH), ["--stg-desk" as string]: desk, ["--stg-chrome" as string]: design.chrome?.color || "#fff", ["--stg-chrome-bg" as string]: design.chrome?.background || "#00000059" }}
           data-flow="snap"
           data-phase={phase}
+          data-scene={sceneDef ? sceneDef.kind : undefined}
         >
           <p className={photoNote ? `stg-toast stg-toast--${photoNote.ok ? "ok" : "err"}` : "sr-only"} role="status" aria-live="polite">{photoNote?.text || ""}</p>
           {sceneDef ? (

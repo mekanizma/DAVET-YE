@@ -504,6 +504,30 @@ function tuneAnimations(page) {
   }
 }
 
+/** Navigation chevron and its ring sit at the bottom of every page, outside the card. */
+const isNav = (el) => el.y >= 680;
+
+/**
+ * The live 3D scene is busy behind the content, so every page keeps its text on a frosted card.
+ * Pages that came without one (RSVP, wishes) get a card sized to their content; existing cards
+ * are made a little more opaque.
+ */
+function ensureCard(page, template) {
+  const els = page.elements || [];
+  const card = els.find((el) => el.type === "shape" && !isNav(el) && el.w >= 300);
+  if (card) {
+    card.fill = "#f4f8fcf5";
+    return;
+  }
+  const content = els.filter((el) => !isNav(el) && !el.hidden);
+  if (!content.length || !template) return;
+  const top = Math.min(...content.map((el) => el.y));
+  const bottom = Math.max(...content.map((el) => el.y + el.h));
+  const fresh = structuredClone(template);
+  Object.assign(fresh, { id: `${page.id.replace(/^p_/, "")}_card`, y: Math.max(40, top - 18), h: Math.min(670, bottom + 16) - Math.max(40, top - 18), fill: "#f4f8fcf5" });
+  page.elements = [fresh, ...els];
+}
+
 function gateText(template, id, name, text, y, h, style, anim) {
   return {
     ...structuredClone(template),
@@ -557,6 +581,10 @@ function buildStage(locale) {
   design.chrome = { ...design.chrome, background: "#0b1d3a59" };
   design.colors = ["#1f3a5c", "#3f6d94", "#b88a3e", "#8fb3d1", "#ffffff"];
   for (const page of design.pages) tuneAnimations(page);
+  const cardTemplate = design.pages
+    .flatMap((page) => page.elements || [])
+    .find((el) => el.type === "shape" && !isNav(el) && el.w >= 300);
+  for (const page of design.pages) ensureCard(page, cardTemplate);
 
   stage.title = sample.title;
   stage.values = { ...stage.values, ...sample.values, ...DATES };

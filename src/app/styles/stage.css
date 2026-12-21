@@ -1379,3 +1379,16 @@ textarea.stg-form__input {
 .stg-intro--scene.is-leaving {
   transition: opacity 0.9s ease;
 }
+/* The live scene is busy behind the gift box: give it the same frosted card as the other pages. */
+.stg[data-scene] .stg-gift {
+  top: 18%;
+  bottom: 21%;
+  padding: 4cqw 0 3cqw;
+  border: 1px solid #8fb3d1cc;
+  border-radius: 20px;
+  background: #f4f8fcf5;
+  box-shadow: 0 6px 18px #0b1d3a33;
+}
+.stg[data-scene] .stg-gift__title {
+  -webkit-text-stroke: 0;
+}
