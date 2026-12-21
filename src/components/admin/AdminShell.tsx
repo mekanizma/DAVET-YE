@@ -211,7 +211,10 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
           ))}
         </nav>
         <div className="adm-side__foot">
-          <Link href="/tr">Siteye dön</Link>
+          {/* Full page load: the admin area has its own root layout without the site's providers,
+              so a client-side transition to the site fails. */}
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+          <a href="/tr">Siteye dön</a>
           <button type="button" onClick={logout}>Çıkış yap</button>
         </div>
       </aside>
@@ -269,7 +272,8 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
                 <Icon name={l.icon} size={16} /> {l.label}
               </Link>
             ))}
-            <Link href="/tr" onClick={() => setMenu(false)}>Siteye dön</Link>
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+            <a href="/tr" onClick={() => setMenu(false)}>Siteye dön</a>
             <button type="button" className="sheet-link" onClick={logout}>Çıkış yap</button>
           </div>
         </div>
