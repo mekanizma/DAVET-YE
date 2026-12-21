@@ -72,7 +72,7 @@ async function claimedUser(supabase: AuthClient): Promise<{ id: string } | null>
   }
 }
 
-/** Admin role per user, kept for a minute so each admin request does not re-read dv_profiles. */
+/** Confirmed admin role per user, kept for a minute so each admin request does not re-read dv_profiles. */
 const ROLE_TTL_MS = 60_000;
 const roleCache = new Map<string, { admin: boolean; at: number }>();
 
@@ -81,10 +81,11 @@ async function isAdminRole(userId: string, load: () => Promise<boolean | null>):
   const hit = roleCache.get(userId);
   if (hit && now - hit.at < ROLE_TTL_MS) return hit.admin;
   const admin = await load();
-  if (admin === null) return false; // read failed: deny, and do not remember it
+  if (!admin) return false; // not admin or read failed: deny, and do not remember it
+  // Only a confirmed admin is remembered, so a fresh promotion is never held back.
   if (roleCache.size > 500) roleCache.clear();
   roleCache.set(userId, { admin, at: now });
-  return admin;
+  return true;
 }
 
 export async function middleware(req: NextRequest) {
