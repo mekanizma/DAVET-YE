@@ -112,6 +112,35 @@
     }
   },
   {
+    "slug": "kis-masali-gecesi",
+    "title": "Kış Masalı Gecesi",
+    "price": 990,
+    "compareAt": 1250,
+    "badge": "new",
+    "cover": "/img/davetiye/covers/kis-masali-gecesi.jpg",
+    "opening": "door",
+    "featured": false,
+    "order": 59,
+    "eventTypes": [
+      "nisan-dugun"
+    ],
+    "tags": [
+      "kış masalı",
+      "kış",
+      "kar",
+      "kapı açılışı"
+    ],
+    "eyebrow": "Ay Işığında Buz Kemerli Açılış ve Kar Yağışı Eşliğinde Dijital Davetiye",
+    "description": "Ay ışığında buz kemerli bir kapıdan açılan; yağan kar, parıldayan yıldızlar ve sıcak fenerlerle süslü masalsı bir kış davetiyesi. Mobil uyumludur, tek bağlantıyla paylaşılır.",
+    "colors": {
+      "accent": "#3f6d94",
+      "accentDeep": "#1f3a5c",
+      "tint": "#f1f6fb",
+      "tint2": "#dde8f2",
+      "gold": "#b88a3e"
+    }
+  },
+  {
     "slug": "al-gulum-davetiyem",
     "title": "Al Gülüm",
     "price": 990,

@@ -13,6 +13,7 @@ const THEME_TITLES: Record<string, string> = {
   "akdeniz-masali": "Mediterranean Tale",
   "gun-batimi-davetiyem": "Sunset",
   "kis-masali": "Winter Tale",
+  "kis-masali-gecesi": "Winter Tale Night",
   "al-gulum-davetiyem": "Red Rose",
   "siyah-inci": "Black Pearl",
   "bahar-yolu": "Spring Path",
@@ -101,6 +102,11 @@ const THEME_SPECIAL: Record<string, { eyebrow: string; description: string }> = 
     eyebrow: "Digital invitation with a velvet stage curtain and gold fringe",
     description: "A gala-night atmosphere of velvet stage curtains and gold fringe.",
   },
+  "kis-masali-gecesi": {
+    eyebrow: "Digital invitation with a moonlit ice-arch opening and falling snow",
+    description:
+      "A storybook winter invitation that opens through a moonlit ice arch, with falling snow, twinkling stars and warm lanterns. Works on any phone and is shared with a single link.",
+  },
   "bordo-muhur": {
     eyebrow: "Digital invitation with a burgundy seal and couture details",
     description: "A couture opening of burgundy velvet and a gold seal.",
@@ -171,6 +177,8 @@ const TAGS: Record<string, string> = {
   "kapı açılışı": "door opening",
   kemer: "arch",
   "kış masalı": "winter tale",
+  kış: "winter",
+  kar: "snow",
   lacivert: "navy",
   lale: "tulip",
   lavanta: "lavender",
