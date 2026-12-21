@@ -56,6 +56,13 @@
 .dcard__layer--shape.is-wave svg {
   display: block;
 }
+.dcard__layer--path {
+  overflow: visible;
+}
+.dcard__layer--path svg {
+  display: block;
+  overflow: visible;
+}
 .dcard__layer--image {
   background-position: center;
   background-size: cover;
@@ -124,7 +131,7 @@
   place-items: center;
   transform: rotate(-30deg);
   font: 700 10cqw/1 var(--font-body);
-  color: currentColor;
+  color: #7a7a7a;
   opacity: 0.12;
   white-space: nowrap;
   pointer-events: none;
@@ -600,6 +607,34 @@
 .color-pick code {
   font-size: var(--fs-xs);
   color: var(--ink-muted);
+}
+.editor__tone {
+  display: grid;
+  grid-template-columns: 1fr 44px;
+  gap: 8px;
+  align-items: center;
+}
+.editor__swatch {
+  width: 44px;
+  height: 44px;
+  padding: 2px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.editor__check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+.editor__check input {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--ink);
 }
 .editor__actions {
   display: grid;

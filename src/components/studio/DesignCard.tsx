@@ -26,7 +26,7 @@ export default function DesignCard({
   className?: string;
 }) {
   const r = RATIOS[design.ratio];
-  const hasCover = Boolean(design.cover);
+  const hasCover = Boolean(design.cover) && !design.coverOff;
   const layers = design.layers || [];
   const style = {
     aspectRatio: `${r.w} / ${r.h}`,

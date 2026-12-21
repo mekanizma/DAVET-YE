@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import type { DesignLayer } from "@/data/designs";
+import { isPathShape, SHAPE_PATHS } from "./shapes";
 
 function boxStyle(layer: DesignLayer): CSSProperties {
   const style: CSSProperties = {
@@ -16,14 +17,17 @@ function boxStyle(layer: DesignLayer): CSSProperties {
   return style;
 }
 
-const CLIP: Record<string, string> = {
-  diamond: "polygon(50% 0%, 100% 50%, 50% 100%, 0% 50%)",
-  star: "polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%)",
-  star4: "polygon(50% 0%, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0% 50%, 38% 38%)",
-  heart: "polygon(50% 92%, 8% 52%, 8% 34%, 22% 20%, 38% 20%, 50% 34%, 62% 20%, 78% 20%, 92% 34%, 92% 52%)",
-  flower:
-    "polygon(50% 0%, 62% 18%, 82% 12%, 78% 32%, 100% 42%, 80% 54%, 88% 74%, 68% 70%, 58% 90%, 50% 72%, 42% 90%, 32% 70%, 12% 74%, 20% 54%, 0% 42%, 22% 32%, 18% 12%, 38% 18%)",
-};
+/** Shapes that used to be cut out of a filled box: with no fill of their own they take the stroke colour. */
+const SOLID_SHAPES = new Set(["diamond", "star", "star4", "heart", "flower"]);
+
+/** Fill and outline of a path shape, shared with the PNG export. */
+export function shapePaint(layer: { shape?: string; fill?: string; stroke?: string | null; strokeWidth?: number }) {
+  const shape = layer.shape || "rect";
+  const hasFill = Boolean(layer.fill && layer.fill !== "transparent");
+  const fill = hasFill ? (layer.fill as string) : SOLID_SHAPES.has(shape) ? layer.stroke || "#888" : shape === "wave" ? "#ccc" : "none";
+  const stroke = layer.stroke && layer.strokeWidth ? layer.stroke : null;
+  return { fill, stroke, strokeWidth: layer.strokeWidth || 0 };
+}
 
 function IconSvg({ name, color }: { name?: string; color: string }) {
   const stroke = color;
@@ -125,55 +129,20 @@ function ShapeLayer({ layer }: { layer: Extract<DesignLayer, { type: "shape" }> 
     );
   }
 
-  if (shape === "arch") {
+  if (isPathShape(shape)) {
+    const paint = shapePaint(layer);
     return (
-      <span
-        className="dcard__layer dcard__layer--shape is-arch"
-        style={{
-          ...base,
-          background: hasFill ? layer.fill : "transparent",
-          borderColor: layer.stroke || "transparent",
-          borderWidth: strokeW || undefined,
-          borderStyle: strokeW ? "solid" : undefined,
-          borderBottomWidth: strokeW ? strokeW : undefined,
-        }}
-        aria-hidden="true"
-      />
-    );
-  }
-
-  if (shape === "speech") {
-    return (
-      <span
-        className="dcard__layer dcard__layer--shape is-speech"
-        style={{ ...base, background: hasFill ? layer.fill : "transparent" }}
-        aria-hidden="true"
-      />
-    );
-  }
-
-  if (shape === "wave") {
-    return (
-      <span className="dcard__layer dcard__layer--shape is-wave" style={base} aria-hidden="true">
-        <svg viewBox="0 0 100 20" preserveAspectRatio="none" width="100%" height="100%">
-          <path d="M0 12 Q 12.5 0 25 12 T 50 12 T 75 12 T 100 12 V20 H0 Z" fill={layer.fill || "#ccc"} />
+      <span className={`dcard__layer dcard__layer--path is-${shape}`} style={base} aria-hidden="true">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%">
+          <path
+            d={SHAPE_PATHS[shape]}
+            fill={paint.fill}
+            stroke={paint.stroke || "none"}
+            vectorEffect="non-scaling-stroke"
+            style={paint.stroke ? { strokeWidth: `${Math.max(paint.strokeWidth, 0.12)}cqw` } : undefined}
+          />
         </svg>
       </span>
-    );
-  }
-
-  if (CLIP[shape]) {
-    return (
-      <span
-        className={`dcard__layer dcard__layer--shape is-${shape}`}
-        style={{
-          ...base,
-          background: hasFill ? layer.fill : layer.stroke || "#888",
-          clipPath: CLIP[shape],
-          WebkitClipPath: CLIP[shape],
-        }}
-        aria-hidden="true"
-      />
     );
   }
 

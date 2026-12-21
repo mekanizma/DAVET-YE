@@ -5,6 +5,8 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type PointerEvent } from "react";
 import Icon from "../Icon";
 import DesignCard from "./DesignCard";
+import { isPathShape, SHAPE_PATHS } from "./shapes";
+import { shapePaint } from "./StudioLayers";
 import { useCatalog } from "@/components/CatalogProvider";
 import { TextField } from "@/components/Field";
 import {
@@ -12,7 +14,9 @@ import {
   designPresets,
   FONT_LABELS,
   getPreset,
+  normalizeState,
   RATIOS,
+  recolor,
   stateFromPreset,
   type Block,
   type DesignState,
@@ -80,6 +84,17 @@ function fontCss(kind: FontKind): { family: string; weight: number } {
   return { family: cs.getPropertyValue(v).trim() || fallback, weight: kind === "display" ? 600 : 400 };
 }
 
+/** `<input type="color">` only takes #rrggbb. */
+function toHex(c: string | null | undefined): string {
+  const v = (c || "").trim();
+  if (/^#[0-9a-f]{6}$/i.test(v)) return v.toLowerCase();
+  if (/^#[0-9a-f]{3}$/i.test(v)) return `#${v.slice(1).split("").map((x) => x + x).join("")}`.toLowerCase();
+  if (/^#[0-9a-f]{8}$/i.test(v)) return v.slice(0, 7).toLowerCase();
+  const m = v.match(/rgba?\(\s*(\d+)[,\s]+(\d+)[,\s]+(\d+)/i);
+  if (m) return `#${[m[1], m[2], m[3]].map((n) => Number(n).toString(16).padStart(2, "0")).join("")}`;
+  return "#000000";
+}
+
 function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxW: number): string[] {
   const out: string[] = [];
   for (const para of text.split("\n")) {
@@ -97,7 +112,11 @@ function wrapLines(ctx: CanvasRenderingContext2D, text: string, maxW: number): s
   return out;
 }
 
-async function renderPng(d: DesignState, watermarkText: string | null): Promise<Blob | null> {
+/**
+ * @param iconMarkup SVG markup of each layer as drawn on screen (null for non-icons), so icons in
+ *   the file are the same drawings as in the preview.
+ */
+async function renderPng(d: DesignState, watermarkText: string | null, iconMarkup: (string | null)[] = []): Promise<Blob | null> {
   const { w: W, h: H } = RATIOS[d.ratio];
   const canvas = document.createElement("canvas");
   canvas.width = W;
@@ -123,7 +142,7 @@ async function renderPng(d: DesignState, watermarkText: string | null): Promise<
     });
   }
 
-  if (d.cover) {
+  if (d.cover && !d.coverOff) {
     try {
       const img = await loadImg(d.cover);
       const scale = Math.max(W / img.naturalWidth, H / img.naturalHeight);
@@ -135,11 +154,14 @@ async function renderPng(d: DesignState, watermarkText: string | null): Promise<
     }
   }
 
-  for (const layer of d.layers || []) {
+  const layers = d.layers || [];
+  for (let li = 0; li < layers.length; li++) {
+    const layer = layers[li];
     const x = (layer.x / 100) * W;
     const y = (layer.y / 100) * H;
     const w = (layer.w / 100) * W;
-    const h = (layer.h / 100) * H;
+    // Icons are square on screen: their height follows their width.
+    const h = layer.type === "icon" ? w : (layer.h / 100) * H;
     ctx.save();
     ctx.globalAlpha = layer.opacity ?? 1;
     if (layer.rotation) {
@@ -148,39 +170,70 @@ async function renderPng(d: DesignState, watermarkText: string | null): Promise<
       ctx.translate(-(x + w / 2), -(y + h / 2));
     }
     if (layer.type === "shape") {
-      ctx.fillStyle = layer.fill || "transparent";
-      if ((layer.shape || "rect") === "ellipse" || layer.shape === "circle") {
-        ctx.beginPath();
-        ctx.ellipse(x + w / 2, y + h / 2, w / 2, h / 2, 0, 0, Math.PI * 2);
-        ctx.fill();
+      const shape = layer.shape || "rect";
+      const lineW = layer.strokeWidth ? Math.max(1, (Math.max(layer.strokeWidth, 0.12) / 100) * W) : 0;
+      const hasFill = Boolean(layer.fill && layer.fill !== "transparent");
+      if (isPathShape(shape)) {
+        const path = new Path2D();
+        path.addPath(new Path2D(SHAPE_PATHS[shape]), new DOMMatrix([w / 100, 0, 0, h / 100, x, y]));
+        const paint = shapePaint(layer);
+        if (paint.fill !== "none") {
+          ctx.fillStyle = paint.fill;
+          ctx.fill(path);
+        }
+        if (paint.stroke && lineW) {
+          ctx.strokeStyle = paint.stroke;
+          ctx.lineWidth = lineW;
+          ctx.stroke(path);
+        }
       } else {
-        ctx.fillRect(x, y, w, h);
-      }
-      if (layer.stroke && layer.strokeWidth) {
-        ctx.strokeStyle = layer.stroke;
-        ctx.lineWidth = Math.max(1, (layer.strokeWidth / 100) * W);
-        if ((layer.shape || "rect") === "ellipse" || layer.shape === "circle") ctx.stroke();
-        else ctx.strokeRect(x, y, w, h);
+        // Rectangles and ellipses: the CSS border sits inside the box, so inset the outline by half its width.
+        const round = shape === "ellipse" || shape === "circle";
+        const r = round ? 0 : Math.min((layer.radius || 0) / 100 * W, w / 2, h / 2);
+        const outline = (inset: number) => {
+          ctx.beginPath();
+          if (round) ctx.ellipse(x + w / 2, y + h / 2, Math.max(0, w / 2 - inset), Math.max(0, h / 2 - inset), 0, 0, Math.PI * 2);
+          else if (r > 0) ctx.roundRect(x + inset, y + inset, w - inset * 2, h - inset * 2, Math.max(0, r - inset));
+          else ctx.rect(x + inset, y + inset, w - inset * 2, h - inset * 2);
+        };
+        if (hasFill) {
+          ctx.fillStyle = layer.fill as string;
+          outline(0);
+          ctx.fill();
+        }
+        if (layer.stroke && lineW) {
+          ctx.strokeStyle = layer.stroke;
+          ctx.lineWidth = lineW;
+          outline(lineW / 2);
+          ctx.stroke();
+        }
       }
     } else if (layer.type === "line") {
       ctx.fillStyle = layer.stroke || "#000";
-      ctx.fillRect(x, y, w, Math.max(1, (layer.strokeWidth || 0.35) / 100 * H));
+      ctx.fillRect(x, y, w, Math.max(1, (Math.max(layer.strokeWidth || 0.35, 0.15) / 100) * H));
     } else if (layer.type === "image") {
       try {
         const img = await loadImg(layer.src);
-        ctx.drawImage(img, x, y, w, h);
+        // background-size: cover, centred — crop the picture to the box like the preview does.
+        const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight);
+        const sw = w / scale;
+        const sh = h / scale;
+        ctx.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) / 2, sw, sh, x, y, w, h);
       } catch {
         /* skip */
       }
     } else if (layer.type === "icon") {
-      ctx.fillStyle = layer.stroke || "#888";
-      ctx.beginPath();
-      ctx.moveTo(x + w / 2, y);
-      ctx.lineTo(x + w, y + h / 2);
-      ctx.lineTo(x + w / 2, y + h);
-      ctx.lineTo(x, y + h / 2);
-      ctx.closePath();
-      ctx.fill();
+      const markup = iconMarkup[li];
+      try {
+        if (!markup) throw new Error("no icon");
+        const img = await loadImg(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(markup)}`);
+        ctx.drawImage(img, x, y, w, h);
+      } catch {
+        ctx.fillStyle = layer.stroke || "#888";
+        ctx.beginPath();
+        ctx.arc(x + w / 2, y + h / 2, w / 6, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
     ctx.restore();
   }
@@ -228,7 +281,8 @@ async function renderPng(d: DesignState, watermarkText: string | null): Promise<
     const align = b.align || "center";
     ctx.textAlign = align;
     const anchorX = align === "left" ? boxX : align === "right" ? boxX + boxW : boxX + boxW / 2;
-    const lines = wrapLines(ctx, b.text, boxW);
+    const text = b.font === "condensed" ? b.text.toLocaleUpperCase("tr") : b.text;
+    const lines = wrapLines(ctx, text, boxW);
     const lh = px * (b.lineHeight ?? 1.25);
     const top = (b.y / 100) * H - (lines.length * lh) / 2 + lh / 2;
     lines.forEach((ln, i) => ctx.fillText(ln, anchorX, top + i * lh));
@@ -239,7 +293,8 @@ async function renderPng(d: DesignState, watermarkText: string | null): Promise<
     ctx.translate(W / 2, H / 2);
     ctx.rotate(-Math.PI / 6);
     ctx.globalAlpha = 0.16;
-    ctx.fillStyle = d.ink;
+    // Neutral grey, like the on-screen watermark: it never follows the design's text colour.
+    ctx.fillStyle = "#7a7a7a";
     ctx.font = `700 ${W * 0.1}px sans-serif`;
     const c = ctx as CanvasRenderingContext2D & { letterSpacing?: string };
     if ("letterSpacing" in c) c.letterSpacing = "0px";
@@ -281,7 +336,7 @@ export default function Editor({ initialPreset }: { initialPreset?: string }) {
     restored.current = true;
     if (initialPreset) return;
     const saved = getLocalJson<DesignState | null>(KEY, null);
-    if (saved && Array.isArray(saved.blocks)) setD(saved);
+    if (saved && Array.isArray(saved.blocks)) setD(normalizeState(saved));
   }, [initialPreset]);
 
   useEffect(() => {
@@ -369,6 +424,27 @@ export default function Editor({ initialPreset }: { initialPreset?: string }) {
   const patchBlock = (id: string, p: Partial<Block>) =>
     setD((cur) => ({ ...cur, blocks: cur.blocks.map((b) => (b.id === id ? { ...b, ...p } : b)) }));
 
+  const coverShown = Boolean(d.cover) && !d.coverOff;
+
+  /** Palette pickers recolour everything drawn in that colour, not just the palette value. */
+  function setPalette(key: "bg" | "bg2" | "ink" | "accent", value: string) {
+    const hideCover = (key === "bg" || key === "bg2") && coverShown;
+    setD((cur) => {
+      const next = recolor(cur, key, value);
+      return hideCover ? { ...next, coverOff: true } : next;
+    });
+    if (hideCover) {
+      setMsg(
+        en
+          ? "The background picture is hidden so the colours show. Tick “Background picture” to bring it back."
+          : "Renkler görünsün diye arka plan resmini gizledim. Geri getirmek için “Arka plan resmi” kutusunu işaretleyin.",
+      );
+    }
+  }
+
+  /** Colour a block actually shows: its own colour, or the palette colour it follows. */
+  const blockColor = (b: Block) => b.color || (b.tone === "accent" ? d.accent : d.ink);
+
   function choosePreset(id: string) {
     setD(id === "bos" ? blankState() : stateFromPreset(getPreset(id), d.ratio));
     setSelected(null);
@@ -395,12 +471,27 @@ export default function Editor({ initialPreset }: { initialPreset?: string }) {
     drag.current = null;
   }
 
+  /** The icon drawings as they are on screen, one entry per layer. */
+  function iconMarkupFromStage(): (string | null)[] {
+    const nodes = stage.current?.querySelectorAll<HTMLElement>(".dcard__layer") || [];
+    return Array.from(nodes).map((node) => {
+      if (!node.classList.contains("dcard__layer--icon")) return null;
+      const svg = node.querySelector("svg");
+      if (!svg) return null;
+      const copy = svg.cloneNode(true) as SVGSVGElement;
+      copy.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+      copy.setAttribute("width", "240");
+      copy.setAttribute("height", "240");
+      return new XMLSerializer().serializeToString(copy);
+    });
+  }
+
   async function savePng(watermark: boolean) {
     setBusy(true);
     setMsg("");
     try {
       const mark = watermark ? (en ? "SAMPLE · Davetanisi" : "ÖRNEK · Davetanisi") : null;
-      const blob = await renderPng(d, mark);
+      const blob = await renderPng(d, mark, iconMarkupFromStage());
       if (!blob) throw new Error("canvas");
       downloadBlob(`davetiye-karti-${d.presetId}${watermark ? "" : "-hd"}.png`, blob);
       setMsg(
@@ -568,10 +659,30 @@ export default function Editor({ initialPreset }: { initialPreset?: string }) {
                 </div>
                 <div className="field">
                   <label className="field__label" htmlFor={`c-${b.id}`}>{en ? "Colour" : "Renk"}</label>
-                  <select id={`c-${b.id}`} className="select" value={b.tone} onChange={(e) => patchBlock(b.id, { tone: e.target.value as Block["tone"] })}>
-                    <option value="ink">{en ? "Text colour" : "Metin rengi"}</option>
-                    <option value="accent">{en ? "Accent colour" : "Vurgu rengi"}</option>
-                  </select>
+                  <div className="editor__tone">
+                    <select
+                      id={`c-${b.id}`}
+                      className="select"
+                      value={b.color ? "custom" : b.tone}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        if (v === "custom") patchBlock(b.id, { color: blockColor(b) });
+                        else patchBlock(b.id, { tone: v as Block["tone"], color: undefined });
+                      }}
+                    >
+                      <option value="ink">{en ? "Text colour" : "Metin rengi"}</option>
+                      <option value="accent">{en ? "Accent colour" : "Vurgu rengi"}</option>
+                      <option value="custom">{en ? "Own colour" : "Özel renk"}</option>
+                    </select>
+                    <input
+                      id={`cc-${b.id}`}
+                      type="color"
+                      className="editor__swatch"
+                      value={toHex(blockColor(b))}
+                      onChange={(e) => patchBlock(b.id, { color: e.target.value })}
+                      aria-label={en ? `${blockLabel(b.label, en)} colour` : `${blockLabel(b.label, en)} rengi`}
+                    />
+                  </div>
                 </div>
               </div>
             </fieldset>
@@ -588,12 +699,27 @@ export default function Editor({ initialPreset }: { initialPreset?: string }) {
               ["accent", en ? "Accent" : "Vurgu"],
             ] as const).map(([k, label]) => (
               <label key={k} className="color-pick">
-                <input type="color" value={d[k]} onChange={(e) => patch({ [k]: e.target.value } as Partial<DesignState>)} />
+                <input type="color" value={toHex(d[k])} onChange={(e) => setPalette(k, e.target.value)} />
                 <span>{label}</span>
                 <code className="num">{d[k]}</code>
               </label>
             ))}
           </div>
+          {d.cover ? (
+            <label className="editor__check">
+              <input type="checkbox" checked={coverShown} onChange={(e) => patch({ coverOff: !e.target.checked })} />
+              <span>{en ? "Background picture" : "Arka plan resmi"}</span>
+            </label>
+          ) : null}
+          <p className="field__hint">
+            {coverShown
+              ? en
+                ? "This design has a background picture; the background colours sit under it. Changing them hides the picture."
+                : "Bu tasarımda arka plan resmi var; arka plan renkleri onun altında kalır. Renkleri değiştirince resim gizlenir."
+              : en
+                ? "Text and Accent also recolour the lines and shapes drawn in that colour."
+                : "Metin ve Vurgu, o renkteki çizgi ve süsleri de birlikte değiştirir."}
+          </p>
           <div className="field">
             <label className="field__label" htmlFor="e-frame">{en ? "Frame" : "Çerçeve"}</label>
             <select id="e-frame" className="select" value={d.frame} onChange={(e) => patch({ frame: e.target.value as FrameKind })}>

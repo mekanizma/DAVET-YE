@@ -84,6 +84,8 @@ export interface DesignState {
   frame: FrameKind;
   ratio: "story" | "square" | "portrait";
   cover?: string | null;
+  /** The design's background picture is hidden, so the background colours show. */
+  coverOff?: boolean;
   layers?: DesignLayer[];
   blocks: Block[];
 }
@@ -205,8 +207,7 @@ export function stateFromPreset(p: DesignPreset, ratio: DesignState["ratio"] = "
           size: t.size,
           y: t.y,
           font: t.font,
-          tone: t.font === "display" || t.font === "body" ? "accent" : "ink",
-          color: t.color || undefined,
+          ...toneOf(t.color, p, t.font === "display" || t.font === "body" ? "accent" : "ink"),
           letterSpacing: t.letterSpacing ?? 0,
           lineHeight: t.lineHeight ?? 1.25,
           x: t.x,
@@ -232,6 +233,45 @@ export function stateFromPreset(p: DesignPreset, ratio: DesignState["ratio"] = "
     layers: p.layers || [],
     blocks,
   };
+}
+
+const sameColor = (a?: string | null, b?: string | null) => Boolean(a && b && a.trim().toLowerCase() === b.trim().toLowerCase());
+
+/**
+ * A text colour that is the design's text or accent colour follows that palette colour, so the
+ * "Metin" and "Vurgu" pickers recolour it; any other colour stays a fixed colour of its own.
+ */
+function toneOf(color: string | null | undefined, p: { ink: string; accent: string }, fallback: Block["tone"]): Pick<Block, "tone" | "color"> {
+  if (!color) return { tone: fallback, color: undefined };
+  // Text and accent are the same colour in some designs: keep headings and small print on the accent.
+  if (sameColor(color, p.ink) && sameColor(color, p.accent)) return { tone: fallback, color: undefined };
+  if (sameColor(color, p.ink)) return { tone: "ink", color: undefined };
+  if (sameColor(color, p.accent)) return { tone: "accent", color: undefined };
+  return { tone: fallback, color };
+}
+
+/** Drafts saved before palette-linked text colours: link the blocks that match the palette. */
+export function normalizeState(d: DesignState): DesignState {
+  return {
+    ...d,
+    blocks: d.blocks.map((b) => (b.color ? { ...b, ...toneOf(b.color, d, b.tone) } : b)),
+  };
+}
+
+/**
+ * Swap one palette colour for another everywhere it is used: the palette itself, text that has
+ * that exact colour, and the decoration layers drawn in it.
+ */
+export function recolor(d: DesignState, key: "ink" | "accent" | "bg" | "bg2", next: string): DesignState {
+  const prev = d[key];
+  const swap = (c?: string | null) => (sameColor(c, prev) ? next : c);
+  const layers = (d.layers || []).map((l) => {
+    if (l.type === "shape") return { ...l, fill: swap(l.fill) || l.fill, stroke: swap(l.stroke) };
+    if (l.type === "line" || l.type === "icon") return { ...l, stroke: swap(l.stroke) || l.stroke };
+    return l;
+  });
+  const blocks = key === "ink" || key === "accent" ? d.blocks.map((b) => (b.color && sameColor(b.color, prev) ? { ...b, color: next } : b)) : d.blocks;
+  return { ...d, [key]: next, layers, blocks };
 }
 
 export function blankState(): DesignState {
