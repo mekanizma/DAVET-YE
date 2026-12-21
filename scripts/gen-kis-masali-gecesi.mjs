@@ -1,6 +1,7 @@
 /**
- * Builds the "Kış Masalı Gecesi" invitation: original SVG artwork (animated snowfall, moonlit
- * pavilion, frost arch, wreath), the catalogue cover JPG, and the TR/EN stage files.
+ * Builds the "Kış Masalı Gecesi" invitation: original SVG artwork (still fallbacks for the
+ * three.js scene, the cover frame overlay, the wreath), the catalogue cover JPG, and the TR/EN
+ * stage files.
  * The stage layout (pages, fields, sections) follows the existing Kış Masalı stage; every image,
  * colour, sample value and several animations are replaced.
  * Run: node scripts/gen-kis-masali-gecesi.mjs
@@ -261,7 +262,33 @@ ${snowflake(18, 420, 9, "url(#gold)", 1)}${snowflake(372, 420, 9, "url(#gold)", 
 ${snowflake(18, 640, 7, "#ffffff", 1)}${snowflake(372, 640, 7, "#ffffff", 1)}`;
 }
 
-function coverScene(animated = true) {
+/** Cover overlay for the WebGL scene: arch outline, icicles and a frosted vignette, transparent inside. */
+function frameOverlay() {
+  const arch = "M40 844V214C40 118 112 64 195 64C278 64 350 118 350 214V844";
+  const rand = rng(41);
+  let icicles = "";
+  for (let i = 0; i <= 26; i++) {
+    const t = i / 26;
+    const a = Math.PI * (1 - t);
+    const x = 195 + Math.cos(a) * 155;
+    const y = t < 0.04 || t > 0.96 ? 214 : 214 - Math.sin(a) * 150;
+    const len = 7 + rand() * 16;
+    icicles += `<path d="M${r1(x - 2.4)} ${r1(y)}L${r1(x)} ${r1(y + len)}L${r1(x + 2.4)} ${r1(y)}Z" fill="#f4f9ff" opacity=".85"/>`;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice">
+<defs>${COMMON_DEFS}
+<radialGradient id="vig" cx=".5" cy=".46" r=".8"><stop offset=".6" stop-color="#dfeaf6" stop-opacity="0"/><stop offset="1" stop-color="#dfeaf6" stop-opacity=".22"/></radialGradient>
+</defs>
+<rect width="${W}" height="${H}" fill="url(#vig)"/>
+<path d="${arch}" fill="none" stroke="url(#gold)" stroke-width="2"/>
+<path d="M30 844V212C30 110 106 54 195 54C284 54 360 110 360 212V844" fill="none" stroke="#ffffff" stroke-opacity=".6" stroke-width="1"/>
+${icicles}
+${snowflake(26, 34, 16, "#ffffff", 1.3)}${snowflake(364, 34, 16, "#ffffff", 1.3)}
+${snowflake(18, 420, 9, "url(#gold)", 1)}${snowflake(372, 420, 9, "url(#gold)", 1)}
+</svg>`;
+}
+
+function coverScene(animated = true, arch = true) {
   const front = snow({ seed: 7, count: 58, minR: 1, maxR: 3.2, animated });
   const pines =
     pine(76, 640, 118) + pine(116, 646, 84) + pine(50, 652, 72) +
@@ -278,13 +305,13 @@ ${pavilion()}
 <path d="M176 640C186 700 168 760 140 844H250C222 760 204 700 214 640Z" fill="#ffffff" opacity=".55"/>
 ${pines}
 ${lanterns(animated)}
-${frostArch(animated)}
+${arch ? frostArch(animated) : ""}
 ${front.svg}`,
   };
 }
 
-function cover(animated = true) {
-  const scene = coverScene(animated);
+function cover(animated = true, arch = true) {
+  const scene = coverScene(animated, arch);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" preserveAspectRatio="xMidYMid slice">
 <defs>${skyDefs("sky", [[0, "#0a1429"], [0.38, "#172c4d"], [0.62, "#2f5379"], [0.8, "#7fa5c6"], [1, "#d6e4f0"]])}${skyDefs("wall", [[0, "#c4d7e8"], [0.45, "#e4eef7"], [1, "#bcd1e4"]])}${COMMON_DEFS}</defs>
 <style>${BASE_CSS}${scene.css}</style>
@@ -499,6 +526,13 @@ function buildStage(locale) {
   const design = stage.design;
 
   design.background = { color: "#18243b", image: `${ART_URL}/arka-plan.svg`, fit: "screen", overlayOpacity: 0, blur: 0 };
+  // Live three.js valley (src/components/stage/WinterScene.tsx); the SVGs are its still fallback.
+  design.scene = {
+    kind: "winter",
+    overlay: `${ART_URL}/cerceve.svg`,
+    fallbackGate: `${ART_URL}/kapak.svg`,
+    fallbackPage: `${ART_URL}/arka-plan.svg`,
+  };
   const gate = design.intro.gate;
   design.intro = {
     mode: "gate",
@@ -534,9 +568,11 @@ function buildStage(locale) {
 
 /* ---------- write everything ---------- */
 fs.mkdirSync(ART_DIR, { recursive: true });
-fs.writeFileSync(path.join(ART_DIR, "arka-plan.svg"), background(true));
-fs.writeFileSync(path.join(ART_DIR, "kapak.svg"), cover(true));
-fs.writeFileSync(path.join(ART_DIR, "celenk.svg"), wreath(true));
+// Still images: the live motion comes from the WebGL scene.
+fs.writeFileSync(path.join(ART_DIR, "arka-plan.svg"), background(false));
+fs.writeFileSync(path.join(ART_DIR, "kapak.svg"), cover(false, false));
+fs.writeFileSync(path.join(ART_DIR, "cerceve.svg"), frameOverlay());
+fs.writeFileSync(path.join(ART_DIR, "celenk.svg"), wreath(false));
 await sharp(Buffer.from(catalogueCover()), { density: 144 })
   .resize(1200, 630)
   .jpeg({ quality: 86, mozjpeg: true })

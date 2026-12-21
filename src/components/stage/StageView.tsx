@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import icons from "@/data/stage-icons.json";
 import { RSVP_FORM_ENABLED } from "@/data/sections";
@@ -10,6 +11,9 @@ import GiftBox from "@/components/stage/GiftBox";
 import BabyShowerInvite from "@/components/stage/BabyShowerInvite";
 import NamingCeremonyInvite from "@/components/stage/NamingCeremonyInvite";
 import PartyInvite from "@/components/stage/PartyInvite";
+
+/** three.js backdrop, fetched only by stages that ask for it (design.scene). */
+const WinterScene = dynamic(() => import("@/components/stage/WinterScene"), { ssr: false });
 import { sampleFor } from "@/data/sample";
 import { uploadSharePhoto } from "@/lib/albumClient";
 import AlbumCarousel from "@/components/invitation/AlbumCarousel";
@@ -187,6 +191,8 @@ type StageFile = {
     };
     pages: Array<{ id: string; name: string; kind?: string; elements?: StageElement[] }>;
     chrome?: { color?: string; background?: string };
+    /** Live WebGL backdrop instead of the background image; still images are the fallback. */
+    scene?: { kind?: "winter"; overlay?: string; fallbackGate?: string; fallbackPage?: string };
   };
   values?: Record<string, string>;
   places?: Record<string, { query?: string; lat?: number; lng?: number }>;
@@ -642,6 +648,13 @@ export default function StageView({
 
   const reduced = usePrefersReduced();
   const [phase, setPhase] = useState<"gate" | "video" | "open">(design.intro?.gate ? "gate" : "open");
+  const sceneDef = design.scene?.kind === "winter" ? design.scene : null;
+  /** Camera glide into the 3D scene between the cover and the first page. */
+  const [gliding, setGliding] = useState(false);
+  const glideTimer = useRef<number | null>(null);
+  useEffect(() => () => {
+    if (glideTimer.current) window.clearTimeout(glideTimer.current);
+  }, []);
   const [shot, setShot] = useState(0);
   const [musicOn, setMusicOn] = useState(false);
   const musicStarted = useRef(false);
@@ -728,6 +741,7 @@ export default function StageView({
   const videoRef = useRef<HTMLVideoElement>(null);
   const audioRef = useRef<HTMLAudioElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
+  const getScroller = useCallback(() => scrollRef.current, []);
   const stageRef = useRef<HTMLDivElement>(null);
   const intro = design.intro;
   const introVideo = en && intro?.neutralVideo ? intro.neutralVideo : intro?.video;
@@ -1075,8 +1089,17 @@ export default function StageView({
   }, [phase, musicSrc, record, startMusic]);
 
   const openInvite = useCallback(() => {
-    if (record || phase !== "gate") return;
+    if (record || phase !== "gate" || glideTimer.current) return;
     startMusic();
+    if (sceneDef && !reduced) {
+      setGliding(true);
+      glideTimer.current = window.setTimeout(() => {
+        glideTimer.current = null;
+        setGliding(false);
+        setPhase("open");
+      }, 1500);
+      return;
+    }
     const video = introVideo;
     if (reduced || !video) {
       setPhase("open");
@@ -1098,7 +1121,7 @@ export default function StageView({
       el.muted = true;
       el.play().catch(() => setPhase("open"));
     });
-  }, [record, phase, introVideo, intro?.videoMuted, reduced, startMusic]);
+  }, [record, phase, introVideo, intro?.videoMuted, reduced, startMusic, sceneDef]);
 
   const goNext = (from: HTMLElement) => {
     const root = scrollRef.current;
@@ -1208,13 +1231,18 @@ export default function StageView({
     const add = (src?: string) => {
       if (src && !srcs.includes(src)) srcs.push(src);
     };
-    add(gateImage);
-    add(bgImage);
+    if (sceneDef) {
+      // The WebGL scene replaces the cover and background images; only the frame is shown.
+      if (phase === "gate") add(sceneDef.overlay);
+    } else {
+      add(gateImage);
+      add(bgImage);
+    }
     for (const el of pages[0]?.elements || []) {
       if (!el.hidden && el.type === "image" && el.src) add(el.src);
     }
     return srcs.slice(0, 3);
-  }, [gateImage, bgImage, pages]);
+  }, [gateImage, bgImage, pages, sceneDef, phase]);
 
   if ((stage.flags as { layout?: string } | undefined)?.layout === "party") {
     const flow = (stage.lists?.f_flow || []) as { time?: string; title?: string; note?: string }[];
@@ -1378,7 +1406,18 @@ export default function StageView({
           data-phase={phase}
         >
           <p className={photoNote ? `stg-toast stg-toast--${photoNote.ok ? "ok" : "err"}` : "sr-only"} role="status" aria-live="polite">{photoNote?.text || ""}</p>
-          {phase === "open" && bgImage ? (
+          {sceneDef ? (
+            <div className="stg-scene" aria-hidden="true">
+              <WinterScene
+                opening={gliding || phase === "open"}
+                reduced={reduced || record}
+                fallbackGate={sceneDef.fallbackGate}
+                fallbackPage={sceneDef.fallbackPage || bgImage}
+                getScroller={getScroller}
+              />
+            </div>
+          ) : null}
+          {phase === "open" && bgImage && !sceneDef ? (
             <div className="stg-fit stg-bg" aria-hidden="true">
               <img className="stg-media stg-media--screen" src={bgImage} alt="" draggable={false} decoding="async" fetchPriority="high" />
             </div>
@@ -1499,13 +1538,19 @@ export default function StageView({
           ) : null}
 
           {phase !== "open" && (
-            <div className={`stg-intro${phase === "gate" ? " is-in" : " is-leaving"}`} onClick={(e) => {
+            <div className={`stg-intro${phase === "gate" && !gliding ? " is-in" : " is-leaving"}${sceneDef ? " stg-intro--scene" : ""}`} onClick={(e) => {
               if ((e.target as HTMLElement).closest("[data-action]")) return;
               openInvite();
             }}>
               <div className="stg-fit">
-                <div style={{ position: "absolute", inset: 0, background: intro?.videoBackground || desk }} />
-                {gateImage ? <img className="stg-media stg-media--screen" src={gateImage} alt="" draggable={false} decoding="async" fetchPriority="high" /> : null}
+                {sceneDef ? (
+                  sceneDef.overlay ? <img className="stg-media stg-media--screen" src={sceneDef.overlay} alt="" draggable={false} decoding="async" fetchPriority="high" /> : null
+                ) : (
+                  <>
+                    <div style={{ position: "absolute", inset: 0, background: intro?.videoBackground || desk }} />
+                    {gateImage ? <img className="stg-media stg-media--screen" src={gateImage} alt="" draggable={false} decoding="async" fetchPriority="high" /> : null}
+                  </>
+                )}
                 <div className="stg-art">
                   {(intro?.gate?.elements || []).filter((el) => !el.hidden).map((el) => (
                     <Element key={el.id} el={el} canvasW={canvasW} values={values} lists={{}} places={{}} wishes={[]} photos={[]} endTime="" nameFontId="default" rsvpDone={false} wishDone={false} onAddPhoto={() => undefined} onRsvp={() => false} onWish={() => false} onAction={onAction} locale={locale} eager />
