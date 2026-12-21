@@ -3,10 +3,14 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   // All imagery is local under /public; skip the optimizer so the clone runs anywhere.
   images: { unoptimized: true },
+  // Next streams <title>, canonical and hreflang into <body> for most visitors. Googlebot is not in
+  // its default list, and Google reads canonical/hreflang only from <head>, so add it.
+  htmlLimitedBots:
+    /Googlebot|Google-InspectionTool|[\w-]+-Google|Google-[\w-]+|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|TelegramBot|SkypeUriPreview|Yeti|googleweblight/i,
   allowedDevOrigins: ["127.0.0.1", "172.28.240.1", "*.trycloudflare.com"],
   async redirects() {
     return [
-      { source: "/", destination: "/tr", permanent: false },
+      { source: "/", destination: "/tr", permanent: true },
     ];
   },
   async headers() {

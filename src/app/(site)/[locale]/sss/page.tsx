@@ -35,7 +35,7 @@ export default async function FaqPage({ params }: { params: Promise<{ locale: st
         data={{
           "@context": "https://schema.org",
           "@type": "FAQPage",
-          inLanguage: en ? "en" : "tr-TR",
+          inLanguage: en ? "en" : "tr",
           mainEntity: faq.map((item) => ({
             "@type": "Question",
             name: item.q,

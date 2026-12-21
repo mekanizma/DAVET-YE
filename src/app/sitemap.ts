@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { newspapers } from "@/data/newspapers";
 import { themes } from "@/data/themes";
-import { siteUrl } from "@/lib/seo";
+import { seoOrigin } from "@/lib/seo";
 
 const PATHS = [
   "",
@@ -32,7 +32,7 @@ function langAlts(origin: string, pathAfterLocale: string) {
   const bare = pathAfterLocale.startsWith("/") ? pathAfterLocale : `/${pathAfterLocale}`;
   return {
     languages: {
-      "tr-TR": `${origin}/tr${bare === "/" ? "" : bare}`,
+      tr: `${origin}/tr${bare === "/" ? "" : bare}`,
       en: `${origin}/en${bare === "/" ? "" : bare}`,
       "x-default": `${origin}/tr${bare === "/" ? "" : bare}`,
     },
@@ -40,7 +40,7 @@ function langAlts(origin: string, pathAfterLocale: string) {
 }
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const origin = siteUrl();
+  const origin = seoOrigin();
   const now = new Date();
   return [
     ...PAGES.map((page) => {

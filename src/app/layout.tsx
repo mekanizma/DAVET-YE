@@ -9,7 +9,7 @@ import { SITE } from "@/data/site";
 import { LocaleProvider } from "@/i18n/provider";
 import { htmlLang } from "@/i18n/locale";
 import { getLocale } from "@/i18n/server";
-import { GEO, HOME_DESCRIPTION, HOME_TITLE, siteUrl } from "@/lib/seo";
+import { GEO, HOME_DESCRIPTION, HOME_TITLE, seoOrigin } from "@/lib/seo";
 import { getPublicCatalog } from "@/lib/store";
 import "./globals.css";
 
@@ -76,7 +76,7 @@ const josefin = localFont({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl()),
+  metadataBase: new URL(seoOrigin()),
   title: {
     default: HOME_TITLE,
     template: "%s · Davetanisi",

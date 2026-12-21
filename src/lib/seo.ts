@@ -14,6 +14,21 @@ export function siteUrl() {
   }
 }
 
+/**
+ * Origin for canonical, hreflang, sitemap and structured data. Cloudflare 301s www to the apex,
+ * so a www site URL would make every canonical point at a redirect.
+ */
+export function seoOrigin() {
+  const origin = siteUrl();
+  try {
+    const url = new URL(origin);
+    if (url.hostname === "www.davetanisi.com") url.hostname = "davetanisi.com";
+    return url.origin;
+  } catch {
+    return origin;
+  }
+}
+
 export const HOME_TITLE = "Davetanisi — Dijital davetiye ve düğün gazetesi";
 export const HOME_DESCRIPTION =
   "Düğün, nişan ve kına için telefonda açılan dijital davetiye. Tek bağlantıyla paylaşın, katılım yanıtlarını izleyin, hikâyenizi Türkiye ve KKTC’de gazeteye taşıyın.";
@@ -26,7 +41,7 @@ export const GEO = {
   "geo.region:alt": "CY",
   "geo.placename:alt": "Lefkoşa, KKTC",
   "ICBM": "41.0082, 28.9784",
-  "content-language": "tr-TR",
+  "content-language": "tr",
 };
 
 const AREA_SERVED_TR = [
@@ -95,12 +110,13 @@ export function pageMeta(opts: {
     description: opts.description,
     alternates: {
       canonical: opts.path,
-      languages: { "tr-TR": trPath, en: enPath, "x-default": trPath },
+      // "tr" (not "tr-TR") so Turkish searchers in KKTC are targeted as well as Türkiye.
+      languages: { tr: trPath, en: enPath, "x-default": trPath },
     },
     keywords: locale === "en" ? [...KEYWORDS_EN] : [...KEYWORDS_TR],
     other: {
       ...GEO,
-      "content-language": locale === "en" ? "en" : "tr-TR",
+      "content-language": locale === "en" ? "en" : "tr",
     },
     robots: index
       ? { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1, "max-video-preview": -1 } }
@@ -125,7 +141,7 @@ export function pageMeta(opts: {
 }
 
 export function siteGraph(locale: Locale = "tr") {
-  const origin = siteUrl();
+  const origin = seoOrigin();
   const home = `${origin}/${locale}`;
   const description = locale === "en" ? HOME_DESCRIPTION_EN : HOME_DESCRIPTION;
   return {
@@ -157,7 +173,7 @@ export function siteGraph(locale: Locale = "tr") {
         url: home,
         name: SITE.name,
         description,
-        inLanguage: locale === "en" ? "en" : "tr-TR",
+        inLanguage: locale === "en" ? "en" : "tr",
         publisher: { "@id": `${origin}/#organization` },
         areaServed: locale === "en" ? [...AREA_SERVED_EN] : [...AREA_SERVED_TR],
       },
@@ -166,7 +182,7 @@ export function siteGraph(locale: Locale = "tr") {
 }
 
 export function productJsonLd(opts: { name: string; description: string; path: string; image?: string; price: number }) {
-  const origin = siteUrl();
+  const origin = seoOrigin();
   const en = opts.path.startsWith("/en");
   return {
     "@context": "https://schema.org",
@@ -192,7 +208,7 @@ export function productJsonLd(opts: { name: string; description: string; path: s
 }
 
 export function breadcrumbJsonLd(items: { name: string; path: string }[]) {
-  const origin = siteUrl();
+  const origin = seoOrigin();
   return {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
