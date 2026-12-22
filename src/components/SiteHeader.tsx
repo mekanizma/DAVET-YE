@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Icon from "./Icon";
 import Logo from "./Logo";
 import { LOCALE_COOKIE, localeFromPath, swapLocale, type Locale } from "@/i18n/locale";
@@ -12,10 +12,40 @@ import { createSupabaseBrowser } from "@/lib/supabase/browser";
 
 export type HeaderAccount = { name: string } | null;
 
-const LANGUAGES: { code: Locale; label: string; flag: string; short: string }[] = [
-  { code: "tr", label: "Türkçe", flag: "🇹🇷", short: "TR" },
-  { code: "en", label: "English", flag: "🇬🇧", short: "EN" },
+const LANGUAGES: { code: Locale; label: string; short: string }[] = [
+  { code: "tr", label: "Türkçe", short: "TR" },
+  { code: "en", label: "English", short: "EN" },
 ];
+
+/* Round flags drawn as SVG: Windows has no flag emoji and showed "TR" twice. */
+function Flag({ code }: { code: Locale }) {
+  const clip = `flag-${code}-${useId().replace(/:/g, "")}`;
+  return (
+    <svg className="lang__flag" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true" focusable="false">
+      <defs>
+        <clipPath id={clip}>
+          <circle cx="10" cy="10" r="10" />
+        </clipPath>
+      </defs>
+      {code === "tr" ? (
+        <g clipPath={`url(#${clip})`}>
+          <rect width="20" height="20" fill="#e30a17" />
+          <circle cx="8.6" cy="10" r="4.6" fill="#fff" />
+          <circle cx="9.8" cy="10" r="3.7" fill="#e30a17" />
+          <path d="M13.2 10l-2.9.95 1.8-2.46v3.02l-1.8-2.46z" fill="#fff" />
+        </g>
+      ) : (
+        <g clipPath={`url(#${clip})`}>
+          <rect width="20" height="20" fill="#012169" />
+          <path d="M0 0l20 20M20 0L0 20" stroke="#fff" strokeWidth="4" />
+          <path d="M0 0l20 20M20 0L0 20" stroke="#c8102e" strokeWidth="1.6" />
+          <path d="M10 0v20M0 10h20" stroke="#fff" strokeWidth="6" />
+          <path d="M10 0v20M0 10h20" stroke="#c8102e" strokeWidth="3.4" />
+        </g>
+      )}
+    </svg>
+  );
+}
 
 function accountName(user: { user_metadata?: { full_name?: unknown } }) {
   const raw = user.user_metadata?.full_name;
@@ -173,9 +203,7 @@ export default function SiteHeader({ account }: { account: HeaderAccount }) {
               aria-label={en ? "Choose language" : "Dil seçin"}
               onClick={() => setLangOpen((v) => !v)}
             >
-              <span className="lang__flag" aria-hidden="true">
-                {currentLang.flag}
-              </span>
+              <Flag code={currentLang.code} />
               <span className="lang__code">{currentLang.short}</span>
               <Icon name="chevron-down" size={14} />
             </button>
@@ -193,7 +221,7 @@ export default function SiteHeader({ account }: { account: HeaderAccount }) {
                         onClick={() => choose(item.code)}
                       >
                         <span>
-                          <span className="lang__flag" aria-hidden="true">{item.flag}</span>{" "}
+                          <Flag code={item.code} />
                           {item.label}
                         </span>
                         {current ? <Icon name="check" size={14} /> : null}
@@ -208,12 +236,14 @@ export default function SiteHeader({ account }: { account: HeaderAccount }) {
             href={loginHref}
             className="btn btn--ghost btn--sm site-header__login"
             aria-label={loginAria}
+            title={loginAria}
           >
-            {signedIn ? <Icon name="user" size={15} /> : null}
-            <span>{loginLabel}</span>
+            <span className="site-header__login-icon" aria-hidden="true"><Icon name="user" size={15} /></span>
+            <span className="site-header__login-text">{loginLabel}</span>
           </Link>
           <Link href={lp("/davetiye-olustur")} className="btn btn--dark btn--sm site-header__cta">
-            {createLabel} <Icon name="arrow" size={14} />
+            <span>{createLabel}</span>
+            <span className="site-header__cta-arrow" aria-hidden="true"><Icon name="arrow" size={14} /></span>
           </Link>
           <button
             ref={menuBtn}
@@ -263,22 +293,22 @@ export default function SiteHeader({ account }: { account: HeaderAccount }) {
                   <button
                     key={item.code}
                     type="button"
-                    className={`btn ${current ? "btn--dark" : "btn--ghost"}`}
+                    className={`btn drawer__lang ${current ? "btn--dark" : "btn--ghost"}`}
                     style={{ flex: "1 1 0", minHeight: 44, minWidth: 0, padding: "0 8px" }}
                     aria-pressed={current}
                     onClick={() => choose(item.code)}
                   >
-                    <span aria-hidden="true">{item.flag}</span>
+                    <Flag code={item.code} />
                     <span>{item.label}</span>
                     {current ? <Icon name="check" size={14} /> : null}
                   </button>
                 );
               })}
             </div>
-            <Link href={lp("/davetiye-olustur")} className="btn btn--dark btn--block">
+            <Link href={lp("/davetiye-olustur")} className="btn btn--dark btn--block drawer__cta">
               {createLabel} <Icon name="arrow" size={16} />
             </Link>
-            <Link href={loginHref} className="btn btn--ghost btn--block">
+            <Link href={loginHref} className="btn btn--ghost btn--block drawer__login">
               {signedIn ? <Icon name="user" size={16} /> : null}
               <span>{signedIn ? (user?.name || accountFallback) : signIn}</span>
             </Link>
