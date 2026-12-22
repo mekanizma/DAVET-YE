@@ -4,7 +4,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import Icon from "./Icon";
-import HomeAmbient from "./home/HomeAmbient";
 import PhoneCarousel, { usePrefersReducedMotion } from "./PhoneCarousel";
 import TryWithName from "./TryWithName";
 import { newspapers } from "@/data/newspapers";
@@ -32,7 +31,6 @@ export default function Hero({ featured }: { featured: Theme[] }) {
 
   return (
     <section className="hero" aria-labelledby="hero-title">
-      <HomeAmbient className="hero__atmosphere" tone="light" />
 
       <div className="wrap wrap--lg hero__grid">
         <div className="hero__copy">

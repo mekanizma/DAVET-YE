@@ -1,0 +1,88 @@
+/* Home page background: warm ivory page, emerald night hero with gold art-deco fans.
+   Loaded after home.css so these .home-v2 rules win over its cool grey skin. */
+
+/* Shared: warm ivory palette for the whole home page so it matches the ivory header. */
+.home-v2 {
+  --hv-paper: #f6f1e7;
+  --hv-paper-2: #efe6d6;
+  --hv-surface: #fcfaf5;
+  --hv-line: #e4d8c3;
+  --hv-line-soft: #eee6d8;
+  --hv-ink-soft: #5d5a55;
+  --hv-ink-muted: #7c776f;
+  background: linear-gradient(180deg, #f6f1e7, #faf7f1 40%, #f6f1e7);
+}
+.home-v2 .hero {
+  isolation: isolate;
+}
+.home-v2 .hero::before,
+.home-v2 .hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* ===== Hero: zümrüt gece ===== */
+.home-v2 .hero {
+  background:
+    radial-gradient(760px 520px at 76% 38%, rgba(214, 170, 98, 0.2), transparent 62%),
+    radial-gradient(620px 460px at 4% -6%, rgba(46, 128, 102, 0.42), transparent 60%),
+    radial-gradient(900px 520px at 40% 120%, rgba(6, 20, 17, 0.7), transparent 60%),
+    linear-gradient(155deg, #0d2d25 0%, #103a2f 42%, #0a221c 100%);
+  color: #f4ecdc;
+}
+/* Fine gold art-deco fans, faded towards the text. */
+.home-v2 .hero::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='60' viewBox='0 0 120 60'%3E%3Cg fill='none' stroke='%23d9b46f' stroke-width='0.7'%3E%3Cpath d='M0 60a60 60 0 0 1 120 0'/%3E%3Cpath d='M12 60a48 48 0 0 1 96 0'/%3E%3Cpath d='M24 60a36 36 0 0 1 72 0'/%3E%3Cpath d='M36 60a24 24 0 0 1 48 0'/%3E%3Cpath d='M-60 60a60 60 0 0 1 120 0M60 60a60 60 0 0 1 120 0' transform='translate(0 -30)'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 120px 60px;
+  opacity: 0.12;
+  -webkit-mask-image: radial-gradient(120% 90% at 85% 30%, #000 10%, transparent 70%);
+  mask-image: radial-gradient(120% 90% at 85% 30%, #000 10%, transparent 70%);
+}
+/* Soft beam of light from the top right, and a hairline gold edge at the bottom. */
+.home-v2 .hero::after {
+  background:
+    linear-gradient(115deg, transparent 52%, rgba(240, 214, 160, 0.08) 60%, transparent 72%),
+    linear-gradient(90deg, transparent, rgba(217, 180, 111, 0.55), transparent) bottom / 100% 1px no-repeat;
+}
+.home-v2 .hero .eyebrow {
+  color: #dcc38f;
+}
+.home-v2 .hero .eyebrow--line::after {
+  background: #c99a55;
+}
+.home-v2 .hero__title {
+  color: #f8f1e2;
+}
+.home-v2 .hero__line--accent {
+  color: #e8cc93;
+}
+.home-v2 .hero__word {
+  color: #f3d9a4;
+}
+.home-v2 .hero__word-wrap {
+  border-bottom-color: rgba(232, 204, 147, 0.6);
+}
+.home-v2 .hero__lead {
+  color: rgba(244, 236, 220, 0.86);
+}
+.home-v2 .hero__try-note,
+.home-v2 .hero__trust li {
+  color: rgba(244, 236, 220, 0.78);
+}
+.home-v2 .hero__trust .tick {
+  background: rgba(217, 180, 111, 0.18);
+  color: #f0dcaa;
+  border-color: rgba(217, 180, 111, 0.45);
+}
+.home-v2 .hero__try-btn {
+  background: linear-gradient(135deg, #f0dcaa 0%, #d6ad69 55%, #b98a47 100%);
+  color: #1d160b;
+  box-shadow: inset 0 0 0 1px rgba(255, 244, 214, 0.5), 0 14px 30px -14px rgba(0, 0, 0, 0.6);
+}
+.home-v2 .hero__stage-glow {
+  background: radial-gradient(circle, rgba(230, 196, 130, 0.28), transparent 70%);
+}
+
