@@ -185,6 +185,7 @@ export default function SiteHeader({ account }: { account: HeaderAccount }) {
               key={l.href}
               href={l.href}
               className="site-nav__link"
+              prefetch
               aria-current={isActive(l.href) ? "page" : undefined}
             >
               {l.label}
@@ -274,6 +275,7 @@ export default function SiteHeader({ account }: { account: HeaderAccount }) {
                 key={l.href}
                 href={l.href}
                 className="drawer__link"
+                prefetch
                 aria-current={isActive(l.href) ? "page" : undefined}
               >
                 {l.label}

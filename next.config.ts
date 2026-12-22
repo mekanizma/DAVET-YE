@@ -7,6 +7,9 @@ const nextConfig: NextConfig = {
   // its default list, and Google reads canonical/hreflang only from <head>, so add it.
   htmlLimitedBots:
     /Googlebot|Google-InspectionTool|[\w-]+-Google|Google-[\w-]+|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|TelegramBot|SkypeUriPreview|Yeti|googleweblight/i,
+  // Pages render per request (signed-in header), so keep a visited page's data for 30 s in the
+  // browser: going back and forth between menu pages does not wait for the server again.
+  experimental: { staleTimes: { dynamic: 30 } },
   allowedDevOrigins: ["127.0.0.1", "172.28.240.1", "*.trycloudflare.com"],
   async redirects() {
     return [

@@ -12,9 +12,13 @@ async function headerAccount(): Promise<HeaderAccount> {
   if (!supabaseConfigured()) return null;
   try {
     const supabase = await createSupabaseServer();
-    const { data: { user } } = await supabase.auth.getUser();
-    if (!user) return null;
-    const raw = user.user_metadata?.full_name;
+    // The header only shows a name, so the session JWT is verified locally (getClaims and the cached
+    // signing keys) instead of asking Supabase Auth on every page view.
+    const { data } = await supabase.auth.getClaims();
+    const claims = data?.claims;
+    if (!claims?.sub) return null;
+    const meta = claims.user_metadata as Record<string, unknown> | undefined;
+    const raw = meta?.full_name;
     return { name: typeof raw === "string" ? raw.trim() : "" };
   } catch {
     return null;
