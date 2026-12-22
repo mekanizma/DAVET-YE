@@ -18,6 +18,7 @@ export default async function NewspaperCard({
   const en = locale === "en";
   const paper = localizeNewspaper(source, locale);
   const href = lp(locale, `/gazeteler/${paper.slug}`);
+  const discount = paper.compareAt > paper.price ? Math.round((1 - paper.price / paper.compareAt) * 100) : 0;
   return (
     <article className="ncard">
       <div className="ncard__media">
@@ -29,7 +30,8 @@ export default async function NewspaperCard({
         <div className="ncard__row">
           <p className="pcard__price">
             <strong>{formatTL(paper.price, locale)}</strong>
-            <s>{formatTL(paper.compareAt, locale)}</s>
+            {paper.compareAt > paper.price && <s>{formatTL(paper.compareAt, locale)}</s>}
+            {discount > 0 && <span className="pcard__save">{en ? `${discount}% off` : `%${discount} indirim`}</span>}
           </p>
           <Link href={href} className="btn btn--dark btn--xs" aria-label={en ? `View ${paper.title}` : `${paper.title} — incele`}>
             {en ? "View" : "İncele"} <Icon name="arrow" size={12} />

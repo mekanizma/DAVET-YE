@@ -57,6 +57,7 @@ export default function ProductCard({
                 <p className="pcard__price">
                   <strong>{formatTL(theme.price, locale)}</strong>
                   {theme.compareAt > theme.price && <s>{formatTL(theme.compareAt, locale)}</s>}
+                  {discount > 0 && <span className="pcard__save">{en ? `${discount}% off` : `%${discount} indirim`}</span>}
                 </p>
               </div>
               <Link href={href} className="btn btn--dark btn--xs pcard__go" aria-label={en ? `View ${theme.title}` : `${theme.title} — incele`}>

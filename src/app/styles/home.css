@@ -1157,33 +1157,8 @@
 .home-v2 .news-strip .ncard__media {
   background: #e8ebf1;
 }
-.home-v2 .news-strip .ncard__media::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0;
-  height: 28%;
-  background: linear-gradient(transparent, rgba(18, 21, 28, 0.18));
-  pointer-events: none;
-}
-.home-v2 .news-strip .ncard__info {
-  padding: 16px 16px 10px;
-}
 .home-v2 .news-strip .ncard__title {
-  font-family: var(--font-display);
-  font-size: 1.15rem;
   letter-spacing: -0.01em;
-}
-.home-v2 .news-strip .pcard__price strong {
-  color: var(--hv-ink, #12151c);
-}
-.home-v2 .news-strip .pcard__price s {
-  color: var(--hv-ink-muted, #7a8190);
-}
-.home-v2 .news-strip .btn--dark {
-  background: var(--hv-panel, #171c27);
-}
-.home-v2 .news-strip .btn--dark:hover {
-  background: var(--hv-panel-2, #222938);
 }
 .news-strip__more {
   display: flex;
