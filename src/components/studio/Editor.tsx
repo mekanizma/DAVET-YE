@@ -84,6 +84,41 @@ function fontCss(kind: FontKind): { family: string; weight: number } {
   return { family: cs.getPropertyValue(v).trim() || fallback, weight: kind === "display" ? 600 : 400 };
 }
 
+function loadImg(src: string) {
+  return new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.onload = () => resolve(el);
+    el.onerror = reject;
+    el.src = src;
+  });
+}
+
+/**
+ * Read an uploaded picture and shrink it (longest side 1920 px, JPEG) so it fits the local draft
+ * and the export. Transparent areas take the design's background colour.
+ */
+async function shrinkImage(file: File, fill: string): Promise<string> {
+  const src = URL.createObjectURL(file);
+  try {
+    const img = await loadImg(src);
+    const max = 1920;
+    const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+    const w = Math.max(1, Math.round(img.naturalWidth * scale));
+    const h = Math.max(1, Math.round(img.naturalHeight * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("no canvas");
+    ctx.fillStyle = fill;
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+    return canvas.toDataURL("image/jpeg", 0.85);
+  } finally {
+    URL.revokeObjectURL(src);
+  }
+}
+
 /** `<input type="color">` only takes #rrggbb. */
 function toHex(c: string | null | undefined): string {
   const v = (c || "").trim();
@@ -133,22 +168,22 @@ async function renderPng(d: DesignState, watermarkText: string | null, iconMarku
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
 
-  async function loadImg(src: string) {
-    return new Promise<HTMLImageElement>((resolve, reject) => {
-      const el = new Image();
-      el.onload = () => resolve(el);
-      el.onerror = reject;
-      el.src = src;
-    });
-  }
-
   if (d.cover && !d.coverOff) {
     try {
       const img = await loadImg(d.cover);
+      // background-size: cover at the chosen focus, as on screen.
       const scale = Math.max(W / img.naturalWidth, H / img.naturalHeight);
       const dw = img.naturalWidth * scale;
       const dh = img.naturalHeight * scale;
-      ctx.drawImage(img, (W - dw) / 2, (H - dh) / 2, dw, dh);
+      const focus = (d.coverPos ?? 50) / 100;
+      ctx.drawImage(img, (W - dw) * focus, (H - dh) * focus, dw, dh);
+      if (d.coverVeil) {
+        ctx.save();
+        ctx.globalAlpha = d.coverVeil;
+        ctx.fillStyle = d.bg;
+        ctx.fillRect(0, 0, W, H);
+        ctx.restore();
+      }
     } catch {
       /* keep gradient fallback */
     }
@@ -318,6 +353,7 @@ export default function Editor({ initialPreset }: { initialPreset?: string }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
+  const [coverBusy, setCoverBusy] = useState(false);
   const [unlocked, setUnlocked] = useState(price === 0);
   const [payOpen, setPayOpen] = useState(false);
   const [name, setName] = useState("");
@@ -442,11 +478,50 @@ export default function Editor({ initialPreset }: { initialPreset?: string }) {
     }
   }
 
+  /** Upload: shrink the picture in the browser and use it as the card background. */
+  async function uploadCover(file: File | undefined) {
+    if (!file) return;
+    if (!/^image\/(jpeg|png|webp)$/.test(file.type)) {
+      setMsg(en ? "Please choose a JPG, PNG or WebP picture." : "Lütfen JPG, PNG veya WebP bir görsel seçin.");
+      return;
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      setMsg(en ? "This picture is larger than 20 MB. Please choose a smaller one." : "Bu görsel 20 MB'tan büyük. Lütfen daha küçük bir görsel seçin.");
+      return;
+    }
+    setCoverBusy(true);
+    try {
+      const url = await shrinkImage(file, d.bg);
+      setD((cur) => ({ ...cur, cover: url, coverOff: false, coverOwn: true, coverPos: 50, coverVeil: cur.coverVeil ?? 0.15 }));
+      setMsg(
+        en
+          ? "Background picture added. It fills the card without stretching; use Position and Blend to fit it."
+          : "Arka plan görseli eklendi. Kartı oranı bozulmadan kaplıyor; Konum ve Renkle harmanla ayarlarıyla uyarlayabilirsiniz.",
+      );
+    } catch {
+      setMsg(en ? "This picture could not be read. Please try another." : "Bu görsel okunamadı. Lütfen başka bir görsel deneyin.");
+    } finally {
+      setCoverBusy(false);
+    }
+  }
+
+  function removeCover() {
+    const own = getPreset(d.presetId);
+    const presetCover = d.presetId !== "bos" && own.id === d.presetId ? own.cover || null : null;
+    setD((cur) => ({ ...cur, cover: presetCover, coverOwn: false, coverOff: false, coverPos: 50, coverVeil: 0 }));
+  }
+
   /** Colour a block actually shows: its own colour, or the palette colour it follows. */
   const blockColor = (b: Block) => b.color || (b.tone === "accent" ? d.accent : d.ink);
 
   function choosePreset(id: string) {
-    setD(id === "bos" ? blankState() : stateFromPreset(getPreset(id), d.ratio));
+    const next = id === "bos" ? { ...blankState(), ratio: d.ratio } : stateFromPreset(getPreset(id), d.ratio);
+    // A picture the user uploaded stays when they try another design.
+    setD(
+      d.coverOwn && d.cover
+        ? { ...next, cover: d.cover, coverOwn: true, coverOff: false, coverPos: d.coverPos, coverVeil: d.coverVeil }
+        : next,
+    );
     setSelected(null);
   }
 
@@ -687,6 +762,71 @@ export default function Editor({ initialPreset }: { initialPreset?: string }) {
               </div>
             </fieldset>
           ))}
+        </section>
+
+        <section className="editor__sec" aria-labelledby="e-cover">
+          <h2 id="e-cover">{en ? "Background picture" : "Arka plan görseli"}</h2>
+          <label className={`editor__upload${coverBusy ? " is-busy" : ""}`}>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              onChange={(e) => {
+                void uploadCover(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+              disabled={coverBusy}
+            />
+            <span>
+              {coverBusy
+                ? en ? "Preparing the picture…" : "Görsel hazırlanıyor…"
+                : d.coverOwn
+                  ? en ? "Choose another picture" : "Başka görsel seç"
+                  : en ? "Upload a picture (JPG, PNG, WebP)" : "Görsel yükle (JPG, PNG, WebP)"}
+            </span>
+          </label>
+          {d.cover ? (
+            <>
+              <div className="field">
+                <span className="field__label" id="e-cpos">{en ? "Position" : "Konum"}</span>
+                <div className="seg" role="radiogroup" aria-labelledby="e-cpos">
+                  {([
+                    [0, en ? "Top / left" : "Üst / sol"],
+                    [50, en ? "Centre" : "Orta"],
+                    [100, en ? "Bottom / right" : "Alt / sağ"],
+                  ] as const).map(([v, label]) => (
+                    <label key={v} className={`seg__opt${(d.coverPos ?? 50) === v ? " is-on" : ""}`}>
+                      <input type="radio" name="cover-pos" checked={(d.coverPos ?? 50) === v} onChange={() => patch({ coverPos: v, coverOff: false })} />
+                      <span>{label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+              <div className="field">
+                <label className="field__label" htmlFor="e-cveil">
+                  {en ? "Blend with background colour" : "Arka plan rengiyle harmanla"} <span className="num">%{Math.round((d.coverVeil ?? 0) * 100)}</span>
+                </label>
+                <input
+                  id="e-cveil"
+                  type="range"
+                  min={0}
+                  max={70}
+                  step={5}
+                  value={Math.round((d.coverVeil ?? 0) * 100)}
+                  onChange={(e) => patch({ coverVeil: Number(e.target.value) / 100, coverOff: false })}
+                />
+              </div>
+              {d.coverOwn ? (
+                <button type="button" className="btn btn--outline btn--sm" onClick={removeCover}>
+                  {en ? "Remove picture" : "Görseli kaldır"}
+                </button>
+              ) : null}
+            </>
+          ) : null}
+          <p className="field__hint">
+            {en
+              ? "The picture fills the whole card without stretching; the edges that do not fit are trimmed. It stays on this device."
+              : "Görsel, oranı bozulmadan kartın tamamını kaplar; sığmayan kenarlar kırpılır. Görsel yalnızca bu cihazda kalır."}
+          </p>
         </section>
 
         <section className="editor__sec" aria-labelledby="e-color">

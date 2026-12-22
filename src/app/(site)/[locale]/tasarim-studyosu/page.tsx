@@ -143,7 +143,7 @@ export default async function StudioPage({
           <p className="studio-cats__count">{countLabel}</p>
           <ul className="studio-grid">
             <li>
-              <Link href={startHref} className="studio-tile studio-tile--blank">
+              <Link href={`${startHref}?tasarim=bos`} className="studio-tile studio-tile--blank">
                 <span className="studio-tile__plus"><Icon name="plus" size={26} /></span>
                 <strong>{en ? "Start from a blank page" : "Boş sayfadan başlayın"}</strong>
                 <small>{en ? "You choose the size" : "Ölçüyü siz seçin"}</small>

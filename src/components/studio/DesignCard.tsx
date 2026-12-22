@@ -31,7 +31,7 @@ export default function DesignCard({
   const style = {
     aspectRatio: `${r.w} / ${r.h}`,
     background: hasCover
-      ? `center / cover no-repeat url(${JSON.stringify(design.cover)}), linear-gradient(165deg, ${design.bg}, ${design.bg2})`
+      ? `${design.coverPos ?? 50}% ${design.coverPos ?? 50}% / cover no-repeat url(${JSON.stringify(design.cover)}), linear-gradient(165deg, ${design.bg}, ${design.bg2})`
       : `linear-gradient(165deg, ${design.bg}, ${design.bg2})`,
     color: design.ink,
     ["--dc-accent" as string]: design.accent,
@@ -44,6 +44,9 @@ export default function DesignCard({
       data-ratio={design.ratio}
     >
       {layers.length ? <StudioLayers layers={layers} /> : null}
+      {hasCover && design.coverVeil ? (
+        <span className="dcard__wash" style={{ background: design.bg, opacity: design.coverVeil }} aria-hidden="true" />
+      ) : null}
       {hasCover ? <span className="dcard__veil" aria-hidden="true" /> : null}
       {design.frame !== "none" && <span className="dcard__frame" aria-hidden="true" />}
       {design.frame === "ornate" && (

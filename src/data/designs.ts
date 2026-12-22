@@ -86,6 +86,15 @@ export interface DesignState {
   cover?: string | null;
   /** The design's background picture is hidden, so the background colours show. */
   coverOff?: boolean;
+  /** The background picture was uploaded by the user (not the design's own). */
+  coverOwn?: boolean;
+  /**
+   * Which part of the background picture stays in view where it is cropped: 0 = top (or left for a
+   * wide picture), 50 = centre, 100 = bottom (or right).
+   */
+  coverPos?: number;
+  /** Background-colour wash over the picture (0–0.7) so it blends with the design and text stays readable. */
+  coverVeil?: number;
   layers?: DesignLayer[];
   blocks: Block[];
 }
