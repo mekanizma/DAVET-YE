@@ -1,4 +1,4 @@
-import { ADDONS, LANGUAGES } from "@/data/pricing";
+import { ADDONS } from "@/data/pricing";
 import { getNewspaper } from "@/data/newspapers";
 import { getTheme } from "@/data/themes";
 import { localizeNewspaper, themeTitle } from "@/i18n/catalog";
@@ -61,16 +61,8 @@ export function invitationQuote(
     const was = a.was || a.price;
     lines.push({ id: a.id, label: en ? `${a.title} · included` : `${a.title} · dahil`, amount: 0, was: was || undefined });
   }
-  const langAddon = addons.find((a) => a.id === "ek-dil");
-  const known = new Set(LANGUAGES.map((l) => l.code));
-  const extraLangs = input.languages.slice(1).filter((l) => known.has(l));
-  if (extraLangs.length && langAddon && langAddon.active !== false && !langAddon.included && langAddon.price > 0) {
-    lines.push({
-      id: "langs",
-      label: en ? `Extra language × ${extraLangs.length}` : `Ek dil × ${extraLangs.length}`,
-      amount: langAddon.price * extraLangs.length,
-    });
-  }
+  // "Ek Dil" is no longer sold: published invitations have no language switch, so extra languages
+  // in a request are ignored and never charged. Old orders keep their stored "langs" line.
   const selectable = selectableAddons(addons);
   // Each add-on is bought once: a repeated id must not be charged twice.
   for (const id of new Set(input.addons)) {

@@ -220,7 +220,7 @@ export function marketing(locale: Locale) {
           { q: "Is there a monthly fee?", a: "No. The payment is one-time and there is no subscription. The invitation price covers every section. You buy add-ons such as the Memory Wall only if you want them." },
           { q: "How long does my invitation stay online?", a: "It stays online for at least six months after the event date. For a longer run, choose the 90-day Extra Time add-on." },
           { q: "Can I get a refund?", a: "You can preview the invitation full screen before you buy. Refund terms are on the Terms of use page. Write to us if you have a question." },
-          { q: "Can my invitation be in more than one language?", a: "Yes. Turkish is included. With the Extra Language add-on (149 TL per language) you can also publish in other languages and let guests choose." },
+          { q: "Can my invitation be in more than one language?", a: "For now each invitation is published in one language. Turkish is included; you choose the main language when you order." },
         ]
       : [
           { q: "Davetiye bağlantısını nasıl paylaşırım?", a: "Davetiyeniz yayınlandığında size tek bir bağlantı verilir. Bu bağlantıyı WhatsApp, Instagram, SMS ya da e-posta ile dilediğiniz kişiye gönderebilirsiniz; bağlantı her cihazda çalışır." },
@@ -230,7 +230,7 @@ export function marketing(locale: Locale) {
           { q: "Aylık bir ücret var mı?", a: "Hayır. Ödeme tek seferliktir ve abonelik yoktur. Davetiyenin fiyatı bütün bölümleri kapsar; Anı Duvarı gibi eklentileri yalnızca isterseniz alırsınız." },
           { q: "Davetiyem ne kadar süre yayında kalır?", a: "Davetiyeniz etkinlik tarihinden sonra en az 6 ay yayında kalır. Daha uzun yayın için 90 günlük Ek Süre eklentisini seçebilirsiniz." },
           { q: "İade alabilir miyim?", a: "Satın almadan önce davetiyeyi tam ekran önizleyebilirsiniz. İade koşulları Kullanım Koşulları sayfasında yer alır; sorularınız için bize yazabilirsiniz." },
-          { q: "Davetiyem birden fazla dilde olabilir mi?", a: "Evet. Türkçe dahildir; Ek Dil eklentisiyle (dil başına 149 TL) davetiyenizi başka dillerde de yayınlayabilir, misafirlerinizin dil seçmesini sağlayabilirsiniz." },
+          { q: "Davetiyem birden fazla dilde olabilir mi?", a: "Şu an her davetiye tek dilde yayınlanır. Türkçe dahildir; davetiyenin ana dilini sipariş sırasında seçersiniz." },
         ],
   };
 }

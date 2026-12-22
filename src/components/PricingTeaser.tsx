@@ -23,7 +23,7 @@ export default async function PricingTeaser() {
   const en = locale === "en";
   const copy = marketing(locale);
   const minPrice = startingPrice(cat);
-  const addons = localizeAddons(cat.addons.filter((a) => a.active && a.id !== "ek-sure"), locale);
+  const addons = localizeAddons(cat.addons.filter((a) => a.active && a.id !== "ek-sure" && a.id !== "ek-dil"), locale);
   const amount = formatTL(minPrice, locale).replace(/\sTL$/, "");
   const included = en
     ? ["One-time payment", "Unlimited RSVPs", "Unlimited guest views"]

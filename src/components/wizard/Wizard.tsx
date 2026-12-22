@@ -43,7 +43,7 @@ function titles(locale: Locale): Record<WizardStepId, { h: string; sub: string }
     },
     diller: {
       h: en ? "Invitation language" : "Davetiye dili",
-      sub: en ? "Choose the main language. Add extra languages if you would like guests to read it in another language too." : "Davetiyenin ana dilini seçin. Misafirleriniz farklı dillerde de okuyabilsin isterseniz ek dil ekleyebilirsiniz.",
+      sub: en ? "Choose the language your invitation is published in." : "Davetiyenin yayınlanacağı dili seçin.",
     },
     bilgiler: {
       h: en ? "Enter your details" : "Bilgilerinizi girin",

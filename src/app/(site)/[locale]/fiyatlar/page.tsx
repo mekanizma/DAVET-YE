@@ -41,7 +41,7 @@ export default async function PricingPage({ params }: { params: Promise<{ locale
     .filter((t) => !cat.themes[t.slug]?.hidden);
   const minPrice = startingPrice(cat);
   const addons = localizeAddons(
-    cat.addons.filter((a) => a.active),
+    cat.addons.filter((a) => a.active && a.id !== "ek-dil"),
     locale,
   );
   const bands = Array.from(new Set(live.map((t) => t.price))).sort((a, b) => a - b);

@@ -46,7 +46,7 @@ export const FAQ: Faq[] = [
   },
   {
     q: "Davetiyem birden fazla dilde olabilir mi?",
-    a: "Evet. Türkçe dahildir; Ek Dil eklentisiyle (dil başına 149 TL) davetiyenizi başka dillerde de yayınlayabilir, misafirlerinizin dil seçmesini sağlayabilirsiniz.",
+    a: "Şu an her davetiye tek dilde yayınlanır. Türkçe dahildir; davetiyenin ana dilini sipariş sırasında seçersiniz.",
     inferred: true,
   },
 ];
