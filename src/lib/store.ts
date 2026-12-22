@@ -96,8 +96,54 @@ function check(error: { message: string; code?: string } | null) {
 
 let catalogMemo: { at: number; data: PublicCatalog } | null = null;
 
+/** Site-wide look switches set in the admin (Yönetim → Görünüm). */
+export interface SiteLook {
+  /** Seasonal snowfall and its on/off button on the public site. */
+  snow: boolean;
+  /** False until the snow_enabled column exists in dv_site_config (migration 20261222120000). */
+  stored: boolean;
+}
+let lookMemo: { at: number; data: SiteLook } | null = null;
+
+/**
+ * Read separately from the catalog so a database without the new column (migration not yet applied)
+ * only falls back to "snow on" instead of breaking every page. Kept for 20 s, cleared on save.
+ */
+export async function getSiteLook(): Promise<SiteLook> {
+  noStore();
+  if (lookMemo && Date.now() - lookMemo.at < 20_000) return lookMemo.data;
+  let data: SiteLook = { snow: true, stored: false };
+  try {
+    const { data: row, error } = await createSupabaseAnon()
+      .from("dv_site_config")
+      .select("snow_enabled")
+      .eq("id", 1)
+      .maybeSingle();
+    if (!error) data = { snow: (row as { snow_enabled?: boolean | null } | null)?.snow_enabled !== false, stored: true };
+  } catch {
+    /* Supabase not configured or unreachable: keep the default */
+  }
+  lookMemo = { at: Date.now(), data };
+  return data;
+}
+
+/** Only reached through /api/yonetim, which middleware limits to admins. */
+export async function saveSiteLook(input: { snow: boolean }): Promise<SiteLook> {
+  const { error } = await createSupabaseService()
+    .from("dv_site_config")
+    .update({ snow_enabled: input.snow, updated_at: new Date().toISOString() })
+    .eq("id", 1);
+  if (error && /snow_enabled/.test(error.message)) {
+    throw new Error("Bu ayar için veritabanı güncellemesi (snow_enabled sütunu) henüz uygulanmadı.");
+  }
+  check(error);
+  refresh();
+  return getSiteLook();
+}
+
 function refresh() {
   catalogMemo = null;
+  lookMemo = null;
   try {
     revalidatePath("/", "layout");
   } catch {

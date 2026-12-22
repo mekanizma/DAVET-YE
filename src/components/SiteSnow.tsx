@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from "react";
  * clumps with a faint cool halo, so they stay visible on the site's light ivory pages.
  * Off for people who ask for reduced motion; paused while the tab is hidden.
  *
- * Falls during the season below. Visitors can switch it off with the snowflake button above the
+ * Falls during the season below, unless switched off in the admin (Yönetim → Görünüm). Visitors can switch it off with the snowflake button above the
  * support button; the choice is kept in localStorage.
  */
 
@@ -104,12 +104,12 @@ function inSeason(now = new Date()) {
   return from <= to ? md >= from && md <= to : md >= from || md <= to;
 }
 
-export default function SiteSnow() {
+export default function SiteSnow({ enabled = true }: { enabled?: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   const pathname = usePathname() || "";
   const [available, setAvailable] = useState(false);
   const [off, setOff] = useState(false);
-  const blocked = NO_SNOW.some((re) => re.test(pathname));
+  const blocked = !enabled || NO_SNOW.some((re) => re.test(pathname));
   const on = available && !off && !blocked;
 
   useEffect(() => {

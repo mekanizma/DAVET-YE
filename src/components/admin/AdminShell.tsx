@@ -15,6 +15,7 @@ const LINKS: { href: string; label: string; icon: IconName; exact?: boolean }[] 
   { href: "/yonetim/fiyatlar", label: "Fiyatlar", icon: "tag" },
   { href: "/yonetim/gazeteler", label: "Gazeteler", icon: "doc" },
   { href: "/yonetim/odeme", label: "Ödeme", icon: "lock" },
+  { href: "/yonetim/gorunum", label: "Görünüm", icon: "sparkle" },
 ];
 
 const PREFETCH = [

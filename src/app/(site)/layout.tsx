@@ -6,6 +6,7 @@ import SiteHeader, { type HeaderAccount } from "@/components/SiteHeader";
 import SiteSnow from "@/components/SiteSnow";
 import { getLocale } from "@/i18n/server";
 import { siteGraph } from "@/lib/seo";
+import { getSiteLook } from "@/lib/store";
 import { supabaseConfigured } from "@/lib/supabase/env";
 import { createSupabaseServer } from "@/lib/supabase/server";
 
@@ -27,7 +28,7 @@ async function headerAccount(): Promise<HeaderAccount> {
 }
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
-  const [account, locale] = await Promise.all([headerAccount(), getLocale()]);
+  const [account, locale, look] = await Promise.all([headerAccount(), getLocale(), getSiteLook()]);
   return (
     <SiteFrame
       header={<SiteHeader account={account} />}
@@ -35,7 +36,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       banner={<CookieBanner />}
     >
       <JsonLd data={siteGraph(locale)} />
-      <SiteSnow />
+      <SiteSnow enabled={look.snow} />
       {children}
     </SiteFrame>
   );
