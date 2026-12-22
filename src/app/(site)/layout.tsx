@@ -3,6 +3,7 @@ import JsonLd from "@/components/JsonLd";
 import SiteFooter from "@/components/SiteFooter";
 import SiteFrame from "@/components/SiteFrame";
 import SiteHeader, { type HeaderAccount } from "@/components/SiteHeader";
+import SiteSnow from "@/components/SiteSnow";
 import { getLocale } from "@/i18n/server";
 import { siteGraph } from "@/lib/seo";
 import { supabaseConfigured } from "@/lib/supabase/env";
@@ -34,6 +35,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
       banner={<CookieBanner />}
     >
       <JsonLd data={siteGraph(locale)} />
+      <SiteSnow />
       {children}
     </SiteFrame>
   );

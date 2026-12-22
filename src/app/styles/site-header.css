@@ -161,3 +161,63 @@
     transform: none;
   }
 }
+
+/* Falling snow layer (SiteSnow): over the page, under the header, never takes clicks. */
+.site-snow {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  pointer-events: none;
+}
+.site-snow canvas {
+  display: block;
+}
+.snow-toggle {
+  /* Sits right above the floating Destek button (bottom right). */
+  position: fixed;
+  right: calc(max(14px, env(safe-area-inset-right)) + 6px);
+  bottom: calc(max(14px, env(safe-area-inset-bottom)) + 74px);
+  z-index: 71;
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 999px;
+  border: 1px solid var(--gold-soft);
+  background: rgba(255, 255, 255, 0.92);
+  color: #8a8f99;
+  box-shadow: 0 8px 20px -12px rgba(18, 21, 28, 0.45);
+  cursor: pointer;
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  transition: background-color var(--dur) var(--ease), color var(--dur) var(--ease),
+    transform var(--dur) var(--ease), opacity var(--dur) var(--ease);
+}
+.snow-toggle:hover {
+  transform: translateY(-2px);
+  color: #144236;
+}
+.snow-toggle.is-on {
+  border-color: transparent;
+  background: linear-gradient(145deg, #144236, #0b2b23);
+  color: #f0dcaa;
+  box-shadow: inset 0 0 0 1px rgba(227, 201, 142, 0.6), 0 10px 22px -12px rgba(11, 43, 35, 0.8);
+}
+.snow-toggle.is-on:hover {
+  color: #fff3d6;
+}
+.snow-toggle:focus-visible {
+  outline: 2px solid #c99a55;
+  outline-offset: 3px;
+}
+/* Out of the way while the support panel is open. */
+body:has(.sup-fab.is-open) .snow-toggle {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .snow-toggle {
+    transition: none;
+  }
+}
