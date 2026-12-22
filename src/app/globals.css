@@ -917,7 +917,8 @@ hr {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 12px var(--gutter) 28px;
+  padding: 12px var(--gutter) calc(28px + env(safe-area-inset-bottom));
+  overscroll-behavior: contain;
   background-color: var(--surface);
   background-image: url(/img/decor/marble-ivory.webp);
   background-size: 700px;

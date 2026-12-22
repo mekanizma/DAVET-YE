@@ -118,14 +118,19 @@ export default function SiteHeader({ account }: { account: HeaderAccount }) {
   // drawer: lock scroll, Esc to close, basic focus handling
   useEffect(() => {
     if (!open) return;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    // Lock scrolling on <html>, not <body>. html has overflow-x: clip, so overflow: hidden on body
+    // is not passed to the viewport: body becomes its own scroll box, the sticky header measures
+    // against it and jumps up by the scroll offset (cut off under the drawer, page showing
+    // between them, scroll lost on close). Hiding overflow on html freezes the page in place.
+    const root = document.documentElement;
+    const prev = root.style.overflow;
+    root.style.overflow = "hidden";
     const first = drawerRef.current?.querySelector<HTMLElement>("a,button");
-    first?.focus();
+    first?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         setOpen(false);
-        menuBtn.current?.focus();
+        menuBtn.current?.focus({ preventScroll: true });
       }
       if (e.key === "Tab" && drawerRef.current) {
         const f = drawerRef.current.querySelectorAll<HTMLElement>("a,button");
@@ -134,16 +139,16 @@ export default function SiteHeader({ account }: { account: HeaderAccount }) {
         const z = f[f.length - 1];
         if (e.shiftKey && document.activeElement === a) {
           e.preventDefault();
-          z.focus();
+          z.focus({ preventScroll: true });
         } else if (!e.shiftKey && document.activeElement === z) {
           e.preventDefault();
-          a.focus();
+          a.focus({ preventScroll: true });
         }
       }
     };
     document.addEventListener("keydown", onKey);
     return () => {
-      document.body.style.overflow = prev;
+      root.style.overflow = prev;
       document.removeEventListener("keydown", onKey);
     };
   }, [open]);
