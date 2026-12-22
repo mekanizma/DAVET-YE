@@ -72,7 +72,8 @@ export function invitationQuote(
     });
   }
   const selectable = selectableAddons(addons);
-  for (const id of input.addons) {
+  // Each add-on is bought once: a repeated id must not be charged twice.
+  for (const id of new Set(input.addons)) {
     const a = selectable.find((x) => x.id === id);
     if (a) lines.push({ id: a.id, label: a.title + (a.note ? ` (${a.note})` : ""), amount: a.price, was: a.was && a.was > a.price ? a.was : undefined });
   }

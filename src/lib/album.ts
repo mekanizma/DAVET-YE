@@ -6,6 +6,14 @@ import { supabaseUrl } from "@/lib/supabase/env";
 const BUCKET = "album";
 const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_PER_ORDER = 200;
+const GB = 1024 * 1024 * 1024;
+/** Space and photo count an album gets: the memory wall's 5 GB, plus 10 GB with "Ek Depolama". */
+function albumLimits(lines: unknown) {
+  const extra = Array.isArray(lines) && lines.some((line) => line && typeof line === "object" && (line as { id?: unknown }).id === "ek-depolama");
+  return extra ? { bytes: 15 * GB, photos: MAX_PER_ORDER + 1000 } : { bytes: 5 * GB, photos: MAX_PER_ORDER };
+}
+/** Most photos the owner's album page lists (all orders together). */
+const MAX_IN_PANEL = 2000;
 
 const KINDS = {
   jpg: { mime: "image/jpeg", magic: (b: Uint8Array) => b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
@@ -86,17 +94,22 @@ export async function saveSharePhoto(
 
   const { data: order, error: orderError } = await db
     .from("dv_orders")
-    .select("code,user_id")
+    .select("code,user_id,lines")
     .eq("code", found.row.orderCode)
     .maybeSingle();
   if (orderError || !order?.code) return { ok: false, status: 404, error: "Sipariş bulunamadı." };
 
-  const { count, error: countError } = await db
+  const limits = albumLimits(order.lines);
+  const { data: stored, error: countError } = await db
     .from("dv_album_photos")
-    .select("id", { count: "exact", head: true })
-    .eq("order_code", order.code);
-  if (countError) return { ok: false, status: 500, error: "Albüm okunamadı." };
-  if ((count ?? 0) >= MAX_PER_ORDER) return { ok: false, status: 409, error: "Bu albüm doldu." };
+    .select("bytes")
+    .eq("order_code", order.code)
+    .limit(limits.photos + 1);
+  if (countError || !stored) return { ok: false, status: 500, error: "Albüm okunamadı." };
+  const used = stored.reduce((sum, row) => sum + (Number(row.bytes) || 0), 0);
+  if (stored.length >= limits.photos || used + bytes.byteLength > limits.bytes) {
+    return { ok: false, status: 409, error: "Bu albüm doldu." };
+  }
 
   const id = crypto.randomUUID();
   const path = `${order.code}/${id}.${ext}`;
@@ -179,7 +192,7 @@ export async function listUserAlbum(userId: string, email: string): Promise<Albu
     .select("id,order_code,source,ext,bytes,created_at")
     .in("order_code", codes)
     .order("created_at", { ascending: false })
-    .limit(MAX_PER_ORDER);
+    .limit(MAX_IN_PANEL);
   if (error || !data) return null;
   const items = data.flatMap((row) => {
     const source = asSource(String(row.source));

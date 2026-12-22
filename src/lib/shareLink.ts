@@ -4,7 +4,7 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { siteUrl } from "@/lib/seo";
 import { supabaseUrl } from "@/lib/supabase/env";
 import type { OrderRecord } from "@/lib/orderTypes";
-import { addMonths, sanitizeShareDesign, shareMonths, slugifyShare, type ShareKind, type SharePublic } from "@/lib/shareSlug";
+import { sanitizeShareDesign, shareExpiry, slugifyShare, type ShareKind, type SharePublic } from "@/lib/shareSlug";
 
 const FILE = path.join(process.cwd(), "data", "runtime", "share-links.json");
 const HOLD_DAYS = 14;
@@ -114,7 +114,7 @@ export async function reserveShare(input: {
     const payload = sanitizeShareDesign(input.order.kind, input.design);
     const live = input.order.status === "onaylandi";
     const expiresAt = live
-      ? addMonths(now.toISOString(), shareMonths(input.order.kind))
+      ? shareExpiry(now.toISOString(), input.order.kind, input.order.lines)
       : new Date(now.getTime() + HOLD_DAYS * 24 * 60 * 60 * 1000).toISOString();
     const hint = input.hint || input.order.snapshot["İsimler"] || input.order.snapshot.Names || input.order.title;
     const db = admin();
@@ -194,7 +194,7 @@ export async function reserveShare(input: {
 export async function publishShare(order: OrderRecord): Promise<SharePublic | null> {
   try {
     const now = new Date().toISOString();
-    const expiresAt = addMonths(now, shareMonths(order.kind));
+    const expiresAt = shareExpiry(now, order.kind, order.lines);
     const db = admin();
     if (!db) {
       const rows = await readLocal();

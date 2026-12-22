@@ -19,6 +19,7 @@ import type { Rsvp } from "@/lib/storage";
 import { NEWSPAPER_DRAFT, useDraft, useLocalJson } from "@/lib/storage";
 import { useAccount } from "./account";
 import DraftCard from "./DraftCard";
+import OrderFeatures from "./OrderFeatures";
 import ShareLinkCard from "@/components/share/ShareLinkCard";
 import type { SharePublic } from "@/lib/shareSlug";
 
@@ -299,6 +300,7 @@ export default function Dashboard() {
                     ) : null}
                     <Link href={action.href} className="btn btn--outline btn--sm">{action.label}</Link>
                   </div>
+                  <OrderFeatures order={o} locale={locale} />
                   {!isStudioDownloadOrder(o) ? (
                     <OrderShare code={o.code} email={o.customer.email} locale={locale} known={live || null} names={orderTitle(o, locale)} />
                   ) : null}

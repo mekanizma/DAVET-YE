@@ -36,6 +36,16 @@ export function suggestShareSlug(raw: string) {
   return slugifyShare(raw);
 }
 
+/** Days the "Ek Süre" add-on adds to the online term. */
+export const EXTRA_TERM_DAYS = 90;
+
+/** When a page published now goes offline: the base term, plus Ek Süre when it was bought. */
+export function shareExpiry(fromIso: string, kind: ShareKind, lines: { id: string }[] = []) {
+  const base = addMonths(fromIso, shareMonths(kind));
+  if (!lines.some((line) => line.id === "ek-sure")) return base;
+  return new Date(Date.parse(base) + EXTRA_TERM_DAYS * 24 * 60 * 60 * 1000).toISOString();
+}
+
 export function addMonths(iso: string, months: number) {
   const date = new Date(iso);
   const day = date.getUTCDate();
